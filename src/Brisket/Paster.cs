@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media.Imaging;
+
+namespace Brisket;
+
+/// <summary>Puts items on the clipboard and pastes them into the window that was in front before the shelf opened.</summary>
+public static class Paster
+{
+    public static DataObject Build(IReadOnlyList<ClipItem> items, bool plain)
+    {
+        var data = new DataObject();
+
+        if (items.Count == 1)
+        {
+            var item = items[0];
+            switch (item.Kind)
+            {
+                case ClipKind.Image when item.ImagePath is { } path && File.Exists(path):
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.UriSource = new Uri(path);
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    data.SetImage(bmp);
+                    data.SetData("PNG", new MemoryStream(File.ReadAllBytes(path)));
+                    var files = new StringCollection { path };
+                    data.SetFileDropList(files);
+                    return data;
+
+                case ClipKind.File:
+                    var list = new StringCollection();
+                    list.AddRange(item.Files.Where(File.Exists).Concat(item.Files.Where(Directory.Exists)).Distinct().ToArray());
+                    if (list.Count > 0) data.SetFileDropList(list);
+                    data.SetText(item.Text);
+                    return data;
+            }
+
+            data.SetText(item.Text, TextDataFormat.UnicodeText);
+            if (!plain)
+            {
+                if (!string.IsNullOrEmpty(item.Rtf)) data.SetData(DataFormats.Rtf, item.Rtf);
+                if (!string.IsNullOrEmpty(item.Html)) data.SetData(DataFormats.Html, item.Html);
+            }
+            return data;
+        }
+
+        // Several cards: all files become one file list; otherwise their text is joined line by line.
+        if (items.All(i => i.Kind == ClipKind.File))
+        {
+            var list = new StringCollection();
+            list.AddRange(items.SelectMany(i => i.Files).Distinct().ToArray());
+            data.SetFileDropList(list);
+            data.SetText(string.Join("\n", list.Cast<string>()));
+            return data;
+        }
+        data.SetText(string.Join(Environment.NewLine, items.Where(i => i.Kind != ClipKind.Image).Select(i => i.Text)));
+        return data;
+    }
+
+    /// <summary>Places items on the clipboard without pasting.</summary>
+    public static void Copy(IReadOnlyList<ClipItem> items, bool plain, ClipboardWatcher watcher)
+    {
+        var data = Build(items, plain);
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                Clipboard.SetDataObject(data, true);
+                break;
+            }
+            catch (COMException)
+            {
+                System.Threading.Thread.Sleep(40);
+            }
+        }
+        watcher.IgnoreCurrent();
+    }
+
+    /// <summary>Copies, switches back to the previous window, and presses Ctrl+V there.</summary>
+    public static async Task PasteInto(IntPtr target, IReadOnlyList<ClipItem> items, bool plain, ClipboardWatcher watcher)
+    {
+        Copy(items, plain, watcher);
+        if (target != IntPtr.Zero) Native.SetForegroundWindow(target);
+        await Task.Delay(70); // let the target window take focus before the keystroke arrives
+        Native.SendCtrlV();
+    }
+}

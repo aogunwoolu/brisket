@@ -1,0 +1,313 @@
+<Window x:Class="Brisket.ShelfWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Brisket"
+        Title="Brisket"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        Height="352" Background="{DynamicResource DotCanvas}">
+
+    <Window.Resources>
+        <FontFamily x:Key="Mono">Cascadia Mono, Consolas, Courier New</FontFamily>
+        <FontFamily x:Key="Glyphs">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <!-- Card bodies, one per kind of content -->
+        <DataTemplate x:Key="TextBody">
+            <TextBlock Margin="14,2,14,0" Text="{Binding Preview}" FontSize="13" LineHeight="19" TextWrapping="Wrap"
+                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
+        </DataTemplate>
+        <DataTemplate x:Key="CodeBody">
+            <Border Margin="10,2,10,0" Background="{DynamicResource Paper}" CornerRadius="4" Padding="8,6">
+                <TextBlock Text="{Binding Preview}" FontFamily="{StaticResource Mono}" FontSize="11.5" LineHeight="16"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="LinkBody">
+            <StackPanel Margin="14,8,14,0">
+                <TextBlock Text="{Binding LinkHost}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
+                <TextBlock Margin="0,6,0,0" Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" MaxHeight="96"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink2}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="ImageBody">
+            <Border Margin="10,2,10,0" CornerRadius="4" ClipToBounds="True" Background="{DynamicResource Paper}">
+                <Image Source="{Binding Thumb}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="FileBody">
+            <StackPanel Margin="14,8,14,0">
+                <TextBlock Text="&#xE8A5;" FontFamily="{StaticResource Glyphs}" FontSize="26" Foreground="{DynamicResource Ink2}" />
+                <TextBlock Margin="0,8,0,0" Text="{Binding FileNames}" FontSize="13" TextWrapping="Wrap" MaxHeight="76"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
+                <TextBlock Margin="0,4,0,0" Text="{Binding FileFolder}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink3}" />
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="ColorBody">
+            <Grid Margin="10,2,10,0">
+                <Border CornerRadius="4" Background="{Binding Swatch}" BorderBrush="{DynamicResource Line}" BorderThickness="1" />
+                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="8,3" CornerRadius="4" Background="{DynamicResource Surface}">
+                    <TextBlock Text="{Binding Text}" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{DynamicResource Ink}" />
+                </Border>
+            </Grid>
+        </DataTemplate>
+        <local:CardBodySelector x:Key="BodySelector" />
+
+        <!-- A card -->
+        <Style x:Key="CardItem" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="0,0,12,0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Card" Width="236" Height="226" CornerRadius="8" Background="{DynamicResource Surface}"
+                                BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="38" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="30" />
+                                </Grid.RowDefinitions>
+                                <DockPanel Margin="12,0,12,0" VerticalAlignment="Center" LastChildFill="True">
+                                    <Image DockPanel.Dock="Left" Width="16" Height="16" Source="{Binding AppIcon}" Margin="0,0,8,0" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TimeLabel}" FontSize="11" Foreground="{DynamicResource Ink3}" Margin="8,0,0,0" />
+                                    <TextBlock Text="{Binding AppName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
+                                </DockPanel>
+                                <ContentControl Grid.Row="1" Content="{Binding}" ContentTemplateSelector="{StaticResource BodySelector}" Focusable="False" ClipToBounds="True" />
+                                <DockPanel Grid.Row="2" Margin="14,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding QuickLabel}" FontSize="11" Foreground="{DynamicResource Ink3}" />
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource Ink2}" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding KindLabel, Mode=OneWay}" /><Run Text="   " /><Run Text="{Binding SizeLabel, Mode=OneWay}" Foreground="{DynamicResource Ink3}" />
+                                    </TextBlock>
+                                </DockPanel>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Ink3}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Card" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Pinboard tabs -->
+        <Style x:Key="TabItem" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Tab" Background="Transparent" Padding="10,6" Margin="0,0,2,0" CornerRadius="6">
+                            <Grid>
+                                <ContentPresenter x:Name="Content" TextElement.Foreground="{DynamicResource Ink2}" />
+                                <Rectangle x:Name="Underline" Height="2" VerticalAlignment="Bottom" Margin="0,0,0,-6" Fill="{DynamicResource Ink}" Visibility="Hidden" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Line}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Underline" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Filter chips -->
+        <Style x:Key="Chip" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Pill" Padding="10,4" Margin="0,0,4,0" CornerRadius="12" Background="Transparent"
+                                BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                            <ContentPresenter x:Name="Label" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource Ink2}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Ink3}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Label" Property="TextElement.Foreground" Value="{DynamicResource Surface}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Quiet" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="6" Padding="8,5">
+                            <ContentPresenter TextElement.Foreground="{DynamicResource Ink2}" TextElement.FontSize="13" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Line}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Solid" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{DynamicResource Ink}" CornerRadius="6" Padding="12,6">
+                            <ContentPresenter TextElement.Foreground="{DynamicResource Surface}" TextElement.FontSize="13" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="Root">
+        <Grid.RenderTransform>
+            <TranslateTransform x:Name="Slide" Y="0" />
+        </Grid.RenderTransform>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Rectangle Height="1" VerticalAlignment="Top" Fill="{DynamicResource Line}" Grid.RowSpan="3" />
+
+        <!-- Header: pinboards on the left, filters and search on the right -->
+        <DockPanel Margin="20,12,20,8" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                <ListBox x:Name="Boards" Background="Transparent" BorderThickness="0" Focusable="False"
+                         ItemContainerStyle="{StaticResource TabItem}" SelectionChanged="Boards_SelectionChanged"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="8" Height="8" Margin="0,0,7,0" Fill="{Binding Dot}" VerticalAlignment="Center"
+                                         Visibility="{Binding DotVisibility}" />
+                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Button x:Name="NewBoardButton" Style="{StaticResource Quiet}" Click="NewBoard_Click" ToolTip="New pinboard" Margin="2,0,0,0">
+                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource Glyphs}" FontSize="12" />
+                </Button>
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="KindChips" Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center">
+                    <RadioButton Style="{StaticResource Chip}" Content="All" Tag="" IsChecked="True" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Chip}" Content="Text" Tag="Text" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Chip}" Content="Links" Tag="Link" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Chip}" Content="Images" Tag="Image" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Chip}" Content="Files" Tag="File" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Chip}" Content="Code" Tag="Code" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Chip}" Content="Colours" Tag="Color" Checked="Kind_Checked" />
+                </StackPanel>
+                <ComboBox x:Name="AppFilter" Width="150" Margin="0,0,8,0" Focusable="False" SelectionChanged="Filter_Changed" AutomationProperties.Name="App" />
+                <ComboBox x:Name="DateFilter" Width="120" Margin="0,0,8,0" Focusable="False" SelectionChanged="Filter_Changed" AutomationProperties.Name="Date">
+                    <ComboBoxItem Content="Any time" Tag="0" IsSelected="True" />
+                    <ComboBoxItem Content="Today" Tag="1" />
+                    <ComboBoxItem Content="Last 7 days" Tag="7" />
+                    <ComboBoxItem Content="Last 30 days" Tag="30" />
+                </ComboBox>
+                <ComboBox x:Name="DeviceFilter" Width="116" Margin="0,0,8,0" Focusable="False" SelectionChanged="Filter_Changed" AutomationProperties.Name="Device">
+                    <ComboBoxItem Content="All devices" Tag="" IsSelected="True" />
+                    <ComboBoxItem Content="This PC" Tag="This PC" />
+                    <ComboBoxItem Content="Phone" Tag="Phone" />
+                </ComboBox>
+                <Grid Width="240">
+                    <TextBox x:Name="Search" FontSize="13" Padding="8,5" TextChanged="Search_TextChanged" AutomationProperties.Name="Search" />
+                    <TextBlock x:Name="SearchHint" Text="Type to search" Margin="11,0,0,0" VerticalAlignment="Center" FontSize="13"
+                               Foreground="{DynamicResource Ink3}" IsHitTestVisible="False" />
+                </Grid>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Cards -->
+        <ListBox x:Name="Cards" Grid.Row="1" Margin="20,4,0,0" Background="Transparent" BorderThickness="0"
+                 SelectionMode="Extended" ItemContainerStyle="{StaticResource CardItem}"
+                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Pixel"
+                 ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                 PreviewMouseWheel="Cards_PreviewMouseWheel" MouseDoubleClick="Cards_MouseDoubleClick"
+                 PreviewMouseLeftButtonDown="Cards_PreviewMouseLeftButtonDown" PreviewMouseMove="Cards_PreviewMouseMove"
+                 ContextMenuOpening="Cards_ContextMenuOpening">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ContextMenu>
+                <ContextMenu x:Name="CardMenu" />
+            </ListBox.ContextMenu>
+        </ListBox>
+
+        <TextBlock x:Name="Empty" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14"
+                   Foreground="{DynamicResource Ink2}" Visibility="Collapsed" />
+
+        <!-- Editing a card's text -->
+        <Border x:Name="Editor" Grid.Row="1" Grid.RowSpan="2" Margin="20,4,20,12" Visibility="Collapsed" CornerRadius="8"
+                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Ink}" BorderThickness="1.5">
+            <DockPanel Margin="14">
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Ink3}"
+                               Text="Ctrl+S saves. Ctrl+Enter saves and pastes. Esc cancels." />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Solid}" Content="Save and paste" Click="EditPaste_Click" Margin="8,0,0,0" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Save" Click="EditSave_Click" Margin="8,0,0,0" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Cancel" Click="EditCancel_Click" />
+                </DockPanel>
+                <TextBox x:Name="EditBox" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" FontSize="13"
+                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Edit text" />
+            </DockPanel>
+        </Border>
+
+        <!-- Footer: keyboard hints -->
+        <DockPanel Grid.Row="2" Margin="20,6,20,10">
+            <TextBlock x:Name="Status" DockPanel.Dock="Left" FontSize="12" Foreground="{DynamicResource Ink3}" />
+            <TextBlock HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Ink3}"
+                       Text="Enter pastes   Shift+Enter pastes plain text   Ctrl+1 to 9 quick paste   F2 edits   Esc closes" />
+        </DockPanel>
+
+        <!-- New pinboard -->
+        <Popup x:Name="NewBoardPopup" PlacementTarget="{Binding ElementName=NewBoardButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="False">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="14" Width="260">
+                <StackPanel>
+                    <TextBlock Text="New pinboard" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                    <TextBox x:Name="NewBoardName" Margin="0,10,0,0" FontSize="13" KeyDown="NewBoardName_KeyDown" AutomationProperties.Name="Pinboard name" />
+                    <StackPanel x:Name="ColorChoices" Orientation="Horizontal" Margin="0,10,0,0" />
+                    <Button Style="{StaticResource Solid}" Content="Create" HorizontalAlignment="Right" Margin="0,12,0,0" Click="CreateBoard_Click" />
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</Window>
