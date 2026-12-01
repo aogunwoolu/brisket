@@ -82,17 +82,15 @@ public static class Palette
         return brush;
     }
 
-    /// <summary>The shelf is a wide, short strip, so it gets a gentler fade that mostly darkens the far ends.</summary>
+    /// <summary>A diagonal fade for the shelf: clear dots at the top left, darkening toward the bottom right.</summary>
     private static Brush ShelfFade(string edge)
     {
         var c = (Color)ColorConverter.ConvertFromString(edge);
-        var brush = new RadialGradientBrush
-        {
-            Center = new Point(0.5, 0.45), GradientOrigin = new Point(0.5, 0.45), RadiusX = 0.62, RadiusY = 1.1,
-        };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.55));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(120, c.R, c.G, c.B), 0.85));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(235, c.R, c.G, c.B), 1.0));
+        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.25));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(130, c.R, c.G, c.B), 0.65));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(245, c.R, c.G, c.B), 1.0));
         brush.Freeze();
         return brush;
-    }}
+    }
+}
