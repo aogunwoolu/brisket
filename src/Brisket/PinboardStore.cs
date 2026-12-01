@@ -49,6 +49,9 @@ public sealed class PinboardStore
     public PinboardStore(bool watch = true)
     {
         var oneDrive = Environment.GetEnvironmentVariable("OneDrive");
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("BRISKET_DATA") is { Length: > 0 }) oneDrive = null;
+#endif
         Folder = !string.IsNullOrEmpty(oneDrive) && Directory.Exists(oneDrive)
             ? Path.Combine(oneDrive, "Brisket")
             : Path.Combine(ClipStore.Folder, "pinboards");

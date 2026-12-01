@@ -89,6 +89,16 @@ public partial class App : Application
         // Read text from any images that haven't been through OCR yet (e.g. copied before this version).
         _ = BackfillOcr();
 
+#if DEBUG
+        // Development aid: BRISKET_PREVIEW_EDITOR=1 opens the editor on the newest text item.
+        if (Environment.GetEnvironmentVariable("BRISKET_PREVIEW_EDITOR") == "1"
+            && Store.Query(new ClipQuery(Limit: 20)).FirstOrDefault(i => i.IsTextual) is { } latest)
+        {
+            new EditorWindow(latest, IntPtr.Zero, IntPtr.Zero).Show();
+            return;
+        }
+#endif
+
         if (e.Args.Contains("--settings")) OpenSettings();
         else if (!e.Args.Contains("--background")) OpenShelf();
         else ScheduleTrim();

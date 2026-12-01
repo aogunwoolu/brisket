@@ -49,7 +49,6 @@ public partial class ShelfWindow : Window
     private IntPtr _targetFocus;     // the control inside it that had focus (usually a text box)
     private bool _busy;              // dragging or editing: don't hide on focus loss
     private Point _dragStart;
-    private ClipItem? _editing;
     private string _newBoardColor = PinboardStore.Colors[1];
 
     public ShelfWindow()
@@ -97,7 +96,6 @@ public partial class ShelfWindow : Window
         Native.DockToBottom(hwnd, _target, ShelfHeight);
 
         Search.Text = "";
-        Editor.Visibility = Visibility.Collapsed;
         RefreshBoards(keepSelection: false);
         RefreshAppFilter();
         Reload();
@@ -209,13 +207,6 @@ public partial class ShelfWindow : Window
         var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
 
-        if (Editor.Visibility == Visibility.Visible)
-        {
-            if (key == Key.Escape) { CloseEditor(); e.Handled = true; }
-            else if (ctrl && key == Key.S) { SaveEdit(paste: false); e.Handled = true; }
-            else if (ctrl && key == Key.Enter) { SaveEdit(paste: true); e.Handled = true; }
-            return;
-        }
 
         switch (key)
         {
@@ -317,7 +308,7 @@ public partial class ShelfWindow : Window
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
     {
         // Leave drop-downs and the editor alone; everything else scrolls the cards.
-        if (Editor.Visibility != Visibility.Visible && !(e.OriginalSource is DependencyObject d && IsInside<ComboBox>(d)))
+        if (!(e.OriginalSource is DependencyObject d && IsInside<ComboBox>(d)))
         {
             ScrollCards(-e.Delta);
             e.Handled = true;
@@ -488,42 +479,18 @@ public partial class ShelfWindow : Window
 
     // Editing
 
+    /// <summary>
+    /// Opens the editor window for a text card. Image cards aren't editable here yet; image editing
+    /// is planned as a separate, integrated app.
+    /// </summary>
     private void StartEdit()
     {
         if (Selected() is not [{ IsTextual: true } item]) return;
-        _editing = item;
-        _busy = true;
-        EditBox.Text = item.Text;
-        Editor.Visibility = Visibility.Visible;
-        EditBox.Focus();
-        EditBox.SelectAll();
+        var editor = new EditorWindow(item, _target, _targetFocus);
+        editor.Show();
+        editor.Activate();
+        Close2();
     }
-
-    private void SaveEdit(bool paste)
-    {
-        if (_editing is not { } item) return;
-        var text = EditBox.Text;
-        item.Text = text;
-        item.Rtf = item.Html = null;
-        item.Kind = Classifier.ForText(text, item.AppPath);
-        if (item.Id > 0) _app.Store.UpdateText(item.Id, text, item.Kind);
-        else _app.Pinboards.Save();
-        CloseEditor();
-        if (paste) _ = Paste(new[] { item }, plain: false);
-        else Reload();
-    }
-
-    private void CloseEditor()
-    {
-        Editor.Visibility = Visibility.Collapsed;
-        _editing = null;
-        _busy = false;
-        Search.Focus();
-    }
-
-    private void EditSave_Click(object sender, RoutedEventArgs e) => SaveEdit(paste: false);
-    private void EditPaste_Click(object sender, RoutedEventArgs e) => SaveEdit(paste: true);
-    private void EditCancel_Click(object sender, RoutedEventArgs e) => CloseEditor();
 
     // New pinboard
 

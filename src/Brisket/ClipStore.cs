@@ -19,7 +19,12 @@ public sealed class ClipStore : IDisposable
     /// <summary>Raised after anything in the history changes.</summary>
     public event Action? Changed;
 
-    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Brisket");
+    public static string Folder =>
+#if DEBUG
+        // Development aid: BRISKET_DATA points Brisket at a separate folder (used for demo screenshots).
+        Environment.GetEnvironmentVariable("BRISKET_DATA") is { Length: > 0 } demo ? Path.Combine(demo, "local") :
+#endif
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Brisket");
     public static string ImageFolder => Path.Combine(Folder, "images");
 
     /// <param name="readOnly">Open without the ability to change anything (used by the MCP server).</param>

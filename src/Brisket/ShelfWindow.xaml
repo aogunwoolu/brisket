@@ -157,7 +157,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bg" Background="Transparent" CornerRadius="6" Padding="8,5">
-                            <ContentPresenter TextElement.Foreground="{DynamicResource Ink2}" TextElement.FontSize="13" />
+                            <ContentPresenter TextElement.Foreground="{DynamicResource Ink2}" TextElement.FontSize="13"><ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ink2}" /></Style></ContentPresenter.Resources></ContentPresenter>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -222,7 +222,7 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
                 <Button x:Name="NewBoardButton" Style="{StaticResource Quiet}" Click="NewBoard_Click" ToolTip="New pinboard" Margin="2,0,0,0">
-                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource Glyphs}" FontSize="12" />
+                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource Glyphs}" FontSize="12" Foreground="{DynamicResource Ink2}" />
                 </Button>
             </StackPanel>
 
@@ -275,22 +275,6 @@
 
         <TextBlock x:Name="Empty" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14"
                    Foreground="{DynamicResource Ink2}" Visibility="Collapsed" />
-
-        <!-- Editing a card's text -->
-        <Border x:Name="Editor" Grid.Row="1" Grid.RowSpan="2" Margin="20,4,20,12" Visibility="Collapsed" CornerRadius="8"
-                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Ink}" BorderThickness="1.5">
-            <DockPanel Margin="14">
-                <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" LastChildFill="False">
-                    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Ink3}"
-                               Text="Ctrl+S saves. Ctrl+Enter saves and pastes. Esc cancels." />
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Solid}" Content="Save and paste" Click="EditPaste_Click" Margin="8,0,0,0" />
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Save" Click="EditSave_Click" Margin="8,0,0,0" />
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Cancel" Click="EditCancel_Click" />
-                </DockPanel>
-                <TextBox x:Name="EditBox" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" FontSize="13"
-                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Edit text" />
-            </DockPanel>
-        </Border>
 
         <!-- Footer: keyboard hints -->
         <DockPanel Grid.Row="2" Margin="20,6,20,10">

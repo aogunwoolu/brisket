@@ -32,7 +32,11 @@ public sealed class Settings
         "1Password", "Bitwarden", "KeePass", "KeePassXC", "LastPass", "Dashlane", "NordPass", "Keeper", "Enpass", "ProtonPass",
     };
 
-    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Brisket");
+    public static string Folder =>
+#if DEBUG
+        Environment.GetEnvironmentVariable("BRISKET_DATA") is { Length: > 0 } demo ? Path.Combine(demo, "roaming") :
+#endif
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Brisket");
     private static string FilePath => Path.Combine(Folder, "settings.json");
 
     public static Settings Load()

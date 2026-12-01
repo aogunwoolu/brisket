@@ -1,0 +1,180 @@
+<Window x:Class="Brisket.EditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Edit text" Width="960" Height="660" MinWidth="620" MinHeight="380"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Paper}">
+
+    <Window.Resources>
+        <FontFamily x:Key="Glyphs">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <Style x:Key="Tool" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="6" Padding="10,6" Margin="0,0,2,0">
+                            <ContentPresenter TextElement.Foreground="{DynamicResource Ink}" TextElement.FontSize="13"><ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style></ContentPresenter.Resources></ContentPresenter>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Line}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Toggle" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bg" Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="10,4" Margin="6,0,0,0">
+                            <ContentPresenter x:Name="Label" TextElement.Foreground="{DynamicResource Ink2}" TextElement.FontSize="12" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Ink3}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Label" Property="TextElement.Foreground" Value="{DynamicResource Surface}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Quiet" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="12,6" Margin="8,0,0,0">
+                            <ContentPresenter TextElement.Foreground="{DynamicResource Ink}" TextElement.FontSize="13" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Ink3}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Solid" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{DynamicResource Ink}" CornerRadius="6" Padding="14,6" Margin="8,0,0,0">
+                            <ContentPresenter TextElement.Foreground="{DynamicResource Surface}" TextElement.FontSize="13" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Header -->
+        <Grid DockPanel.Dock="Top" Height="70" Background="{DynamicResource DotCanvas}">
+            <Rectangle Fill="{DynamicResource CanvasFade}" IsHitTestVisible="False" />
+            <StackPanel Margin="24,0" VerticalAlignment="Center">
+                <TextBlock Text="Edit text" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                <TextBlock x:Name="Origin" Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource Ink2}" />
+            </StackPanel>
+        </Grid>
+        <Rectangle DockPanel.Dock="Top" Height="1" Fill="{DynamicResource Line}" />
+
+        <!-- Tools -->
+        <DockPanel DockPanel.Dock="Top" Margin="18,8,20,8" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <Button Style="{StaticResource Tool}" Click="Menu_Click" Tag="Case" AutomationProperties.Name="Case">
+                    <StackPanel Orientation="Horizontal"><TextBlock Foreground="{DynamicResource Ink}" Text="Case" /><TextBlock Foreground="{DynamicResource Ink}" Text="&#xE70D;" FontFamily="{StaticResource Glyphs}" FontSize="9" Margin="6,2,0,0" /></StackPanel>
+                </Button>
+                <Button Style="{StaticResource Tool}" Click="Menu_Click" Tag="Lines" AutomationProperties.Name="Lines">
+                    <StackPanel Orientation="Horizontal"><TextBlock Foreground="{DynamicResource Ink}" Text="Lines" /><TextBlock Foreground="{DynamicResource Ink}" Text="&#xE70D;" FontFamily="{StaticResource Glyphs}" FontSize="9" Margin="6,2,0,0" /></StackPanel>
+                </Button>
+                <Button Style="{StaticResource Tool}" Click="Menu_Click" Tag="Convert" AutomationProperties.Name="Convert">
+                    <StackPanel Orientation="Horizontal"><TextBlock Foreground="{DynamicResource Ink}" Text="Convert" /><TextBlock Foreground="{DynamicResource Ink}" Text="&#xE70D;" FontFamily="{StaticResource Glyphs}" FontSize="9" Margin="6,2,0,0" /></StackPanel>
+                </Button>
+                <Button Style="{StaticResource Tool}" Click="FindToggle_Click" ToolTip="Ctrl+F" AutomationProperties.Name="Find and replace">
+                    <StackPanel Orientation="Horizontal"><TextBlock Foreground="{DynamicResource Ink}" Text="&#xE721;" FontFamily="{StaticResource Glyphs}" FontSize="12" Margin="0,2,6,0" /><TextBlock Foreground="{DynamicResource Ink}" Text="Find and replace" /></StackPanel>
+                </Button>
+                <Rectangle Width="1" Fill="{DynamicResource Line}" Margin="8,4" />
+                <Button Style="{StaticResource Tool}" Click="Undo_Click" ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo">
+                    <TextBlock Foreground="{DynamicResource Ink}" Text="&#xE7A7;" FontFamily="{StaticResource Glyphs}" FontSize="13" Margin="0,2,0,0" />
+                </Button>
+                <Button Style="{StaticResource Tool}" Click="Redo_Click" ToolTip="Redo (Ctrl+Y)" AutomationProperties.Name="Redo">
+                    <TextBlock Foreground="{DynamicResource Ink}" Text="&#xE7A6;" FontFamily="{StaticResource Glyphs}" FontSize="13" Margin="0,2,0,0" />
+                </Button>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <ToggleButton x:Name="MonoToggle" Style="{StaticResource Toggle}" Content="Monospace" Checked="Mono_Changed" Unchecked="Mono_Changed" />
+                <ToggleButton x:Name="WrapToggle" Style="{StaticResource Toggle}" Content="Wrap lines" IsChecked="True" Checked="Wrap_Changed" Unchecked="Wrap_Changed" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Find and replace -->
+        <Border x:Name="FindBar" DockPanel.Dock="Top" Margin="20,0,20,8" Padding="12,8" CornerRadius="6" Visibility="Collapsed"
+                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+            <WrapPanel>
+                <TextBox x:Name="FindBox" Width="220" FontSize="13" Margin="0,0,8,0" TextChanged="Find_TextChanged" AutomationProperties.Name="Find" />
+                <TextBox x:Name="ReplaceBox" Width="220" FontSize="13" Margin="0,0,8,0" AutomationProperties.Name="Replace with" />
+                <ToggleButton x:Name="CaseToggle" Style="{StaticResource Toggle}" Content="Match case" Checked="Find_Options" Unchecked="Find_Options" />
+                <ToggleButton x:Name="RegexToggle" Style="{StaticResource Toggle}" Content="Regex" Checked="Find_Options" Unchecked="Find_Options" />
+                <Button Style="{StaticResource Quiet}" Content="Next" Click="FindNext_Click" />
+                <Button Style="{StaticResource Quiet}" Content="Replace" Click="Replace_Click" />
+                <Button Style="{StaticResource Quiet}" Content="Replace all" Click="ReplaceAll_Click" />
+                <TextBlock x:Name="MatchCount" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Ink3}" />
+            </WrapPanel>
+        </Border>
+
+        <!-- Actions -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="20,10,20,16" LastChildFill="False">
+            <TextBlock x:Name="Status" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Ink3}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Solid}" Content="Save and paste" ToolTip="Ctrl+Enter" Click="SavePaste_Click" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Save" ToolTip="Ctrl+S" Click="Save_Click" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Save as new" ToolTip="Ctrl+Shift+S" Click="SaveNew_Click" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Copy" Click="Copy_Click" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Cancel" Click="Cancel_Click" />
+        </DockPanel>
+
+        <!-- Unsaved changes -->
+        <Border x:Name="ConfirmBar" DockPanel.Dock="Bottom" Margin="20,0,20,0" Padding="14,10" CornerRadius="6" Visibility="Collapsed"
+                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Ink}" BorderThickness="1">
+            <DockPanel LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource Ink}" Text="Close without saving your changes?" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Solid}" Content="Keep editing" Click="KeepEditing_Click" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Discard changes" Click="Discard_Click" />
+            </DockPanel>
+        </Border>
+
+        <!-- Counts -->
+        <TextBlock x:Name="Counts" DockPanel.Dock="Bottom" Margin="22,6,20,0" FontSize="12" Foreground="{DynamicResource Ink3}" Typography.NumeralAlignment="Tabular" />
+
+        <!-- The text -->
+        <Border Margin="20,0,20,0" CornerRadius="8" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+            <TextBox x:Name="Editor" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" FontSize="14" Padding="14,12"
+                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" UndoLimit="200"
+                     TextChanged="Editor_TextChanged" SelectionChanged="Editor_SelectionChanged" AutomationProperties.Name="Text" />
+        </Border>
+    </DockPanel>
+</Window>
