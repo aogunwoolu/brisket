@@ -307,13 +307,84 @@ public partial class ShelfWindow : Window
         if (ItemUnder(e.OriginalSource) is not null) _ = PasteSelected(plain: Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
     }
 
-    private void Cards_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    // Scrolling: the mouse wheel anywhere over the shelf moves the cards sideways. Tilt wheels and
+    // two-finger touchpad swipes arrive as a separate horizontal-wheel message, handled in WndProc.
+
+    private ScrollViewer? _scroller;
+
+    private void Cards_PreviewMouseWheel(object sender, MouseWheelEventArgs e) { }
+
+    protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
     {
-        if (FindChild<ScrollViewer>(Cards) is { } sv)
+        // Leave drop-downs and the editor alone; everything else scrolls the cards.
+        if (Editor.Visibility != Visibility.Visible && !(e.OriginalSource is DependencyObject d && IsInside<ComboBox>(d)))
         {
-            sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta * 1.2);
+            ScrollCards(-e.Delta);
             e.Handled = true;
         }
+        base.OnPreviewMouseWheel(e);
+    }
+
+    private void ScrollCards(double delta)
+    {
+        _scroller ??= FindScroller(Cards);
+        Trace($"wheel {delta}, scroller {(_scroller is null ? "missing" : $"offset {_scroller.HorizontalOffset:N0} of {_scroller.ScrollableWidth:N0}")}");
+        if (_scroller is null) return;
+        _scroller.ScrollToHorizontalOffset(Math.Clamp(_scroller.HorizontalOffset + delta * 1.2, 0, _scroller.ScrollableWidth));
+    }
+
+    /// <summary>The scroll viewer inside the card list that can actually scroll sideways.</summary>
+    private static ScrollViewer? FindScroller(DependencyObject root)
+    {
+        ScrollViewer? first = null;
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(root);
+        while (queue.Count > 0)
+        {
+            var node = queue.Dequeue();
+            if (node is ScrollViewer sv)
+            {
+                if (sv.ScrollableWidth > 0) return sv;
+                first ??= sv;
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) queue.Enqueue(VisualTreeHelper.GetChild(node, i));
+        }
+        return first;
+    }
+
+    private static bool IsInside<T>(DependencyObject d) where T : DependencyObject
+    {
+        for (var node = d; node is not null; node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+            if (node is T) return true;
+        return false;
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var src = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+        src?.AddHook(WndProc);
+        Trace($"source initialised, hook added: {src is not null}, hwnd {src?.Handle}");
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_MOUSEHWHEEL = 0x020E;
+        if (msg is 0x020A or 0x020E) Trace($"message {msg:X}");
+        if (msg == WM_MOUSEHWHEEL)
+        {
+            var delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+            ScrollCards(delta);
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    /// <summary>Writes to %APPDATA%\Brisket\trace.log when BRISKET_TRACE=1 is set; otherwise does nothing.</summary>
+    private static void Trace(string text)
+    {
+        if (Environment.GetEnvironmentVariable("BRISKET_TRACE") != "1") return;
+        try { System.IO.File.AppendAllText(System.IO.Path.Combine(Settings.Folder, "trace.log"), $"{DateTime.Now:HH:mm:ss.fff} {text}\n"); } catch { }
     }
 
     // Drag cards out into other apps
