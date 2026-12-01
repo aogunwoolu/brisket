@@ -257,11 +257,11 @@
         </DockPanel>
 
         <!-- Cards -->
-        <ListBox x:Name="Cards" Grid.Row="1" Margin="20,4,0,0" Background="Transparent" BorderThickness="0"
+        <ListBox x:Name="Cards" Grid.Row="1" Margin="20,4,20,0" Background="Transparent" BorderThickness="0" FocusVisualStyle="{x:Null}"
                  SelectionMode="Extended" ItemContainerStyle="{StaticResource CardItem}"
                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                  VirtualizingPanel.ScrollUnit="Pixel"
-                 ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                  PreviewMouseWheel="Cards_PreviewMouseWheel" MouseDoubleClick="Cards_MouseDoubleClick"
                  PreviewMouseLeftButtonDown="Cards_PreviewMouseLeftButtonDown" PreviewMouseMove="Cards_PreviewMouseMove"
                  ContextMenuOpening="Cards_ContextMenuOpening">
