@@ -109,4 +109,107 @@ internal static class Native
 
     [DllImport("kernel32.dll")]
     public static extern bool SetProcessWorkingSetSize(IntPtr process, nint min, nint max);
+
+    // Remembering and restoring which control had keyboard focus
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GUITHREADINFO
+    {
+        public int cbSize;
+        public uint flags;
+        public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+        public RECT rcCaret;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint attach, uint attachTo, bool doAttach);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetFocus(IntPtr hwnd);
+
+    /// <summary>The control inside a window that currently has keyboard focus (a text box, say).</summary>
+    public static IntPtr FocusedControl(IntPtr window)
+    {
+        if (window == IntPtr.Zero) return IntPtr.Zero;
+        var thread = GetWindowThreadProcessId(window, out _);
+        var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+        return GetGUIThreadInfo(thread, ref info) ? info.hwndFocus : IntPtr.Zero;
+    }
+
+    /// <summary>
+    /// Brings a window back to the front and puts focus back on the control that had it.
+    /// Must be called while this app is still in the foreground, or Windows refuses.
+    /// </summary>
+    public static void RestoreFocus(IntPtr window, IntPtr control)
+    {
+        if (window == IntPtr.Zero) return;
+        SetForegroundWindow(window);
+        if (control == IntPtr.Zero) return;
+        var theirs = GetWindowThreadProcessId(window, out _);
+        var ours = GetCurrentThreadId();
+        if (theirs == ours) { SetFocus(control); return; }
+        if (!AttachThreadInput(ours, theirs, true)) return;
+        try { SetFocus(control); }
+        finally { AttachThreadInput(ours, theirs, false); }
+    }
+
+    // Finding the screen to show the shelf on
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor, rcWork;
+        public uint dwFlags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int X, Y; }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out POINT pt);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    /// <summary>
+    /// Moves a window to span the bottom of the work area on the screen holding <paramref name="near"/>
+    /// (or the mouse, if that's not set). Height is in device-independent units and is scaled for that screen.
+    /// </summary>
+    public static void DockToBottom(IntPtr hwnd, IntPtr near, double heightDip)
+    {
+        const uint MONITOR_DEFAULTTONEAREST = 2;
+        IntPtr monitor;
+        if (near != IntPtr.Zero) monitor = MonitorFromWindow(near, MONITOR_DEFAULTTONEAREST);
+        else { GetCursorPos(out var pt); monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST); }
+
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref info)) return;
+        var scale = GetDpiForMonitor(monitor, 0, out _, out var dpiY) == 0 ? dpiY / 96.0 : 1.0;
+        var height = (int)Math.Round(heightDip * scale);
+        var work = info.rcWork;
+        const uint SWP_NOACTIVATE = 0x0010;
+        SetWindowPos(hwnd, new IntPtr(-1) /* topmost */, work.Left, work.Bottom - height, work.Right - work.Left, height, SWP_NOACTIVATE);
+    }
 }

@@ -84,12 +84,12 @@ public static class Paster
         watcher.IgnoreCurrent();
     }
 
-    /// <summary>Copies, switches back to the previous window, and presses Ctrl+V there.</summary>
-    public static async Task PasteInto(IntPtr target, IReadOnlyList<ClipItem> items, bool plain, ClipboardWatcher watcher)
+    /// <summary>Waits (briefly) until the target window is in front, then presses Ctrl+V.</summary>
+    public static async Task PasteWhenReady(IntPtr target)
     {
-        Copy(items, plain, watcher);
-        if (target != IntPtr.Zero) Native.SetForegroundWindow(target);
-        await Task.Delay(70); // let the target window take focus before the keystroke arrives
+        for (var waited = 0; waited < 500 && target != IntPtr.Zero && Native.GetForegroundWindow() != target; waited += 20)
+            await Task.Delay(20);
+        await Task.Delay(30); // give the focused control a moment to settle
         Native.SendCtrlV();
     }
 }

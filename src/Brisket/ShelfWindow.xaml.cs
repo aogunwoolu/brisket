@@ -44,7 +44,9 @@ public partial class ShelfWindow : Window
 {
     private readonly App _app = App.Current;
     private readonly DispatcherTimer _searchDelay;
+    private const double ShelfHeight = 352;
     private IntPtr _target;          // the window to paste back into
+    private IntPtr _targetFocus;     // the control inside it that had focus (usually a text box)
     private bool _busy;              // dragging or editing: don't hide on focus loss
     private Point _dragStart;
     private ClipItem? _editing;
@@ -82,11 +84,17 @@ public partial class ShelfWindow : Window
 
     public void Open()
     {
-        _target = Native.GetForegroundWindow();
-        var area = SystemParameters.WorkArea;
-        Left = area.Left;
-        Width = area.Width;
-        Top = area.Bottom - Height;
+        // Remember where the user was typing, so the paste can go straight back there.
+        var foreground = Native.GetForegroundWindow();
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
+        if (foreground != hwnd)
+        {
+            _target = foreground;
+            _targetFocus = Native.FocusedControl(foreground);
+        }
+
+        // Open along the bottom of whichever screen that window is on.
+        Native.DockToBottom(hwnd, _target, ShelfHeight);
 
         Search.Text = "";
         Editor.Visibility = Visibility.Collapsed;
@@ -284,9 +292,13 @@ public partial class ShelfWindow : Window
     private async System.Threading.Tasks.Task Paste(IReadOnlyList<ClipItem> items, bool plain)
     {
         if (items.Count == 0) return;
-        var target = _target;
+        Paster.Copy(items, plain, _app.Watcher);
+
+        // Hand focus back while the shelf is still in front (Windows only allows the foreground app to do
+        // this), then hide, wait until the other app really has focus, and press Ctrl+V there.
+        Native.RestoreFocus(_target, _targetFocus);
         Close2();
-        await Paster.PasteInto(target, items, plain, _app.Watcher);
+        await Paster.PasteWhenReady(_target);
         foreach (var item in items.Where(i => i.Id > 0)) _app.Store.Touch(item.Id);
     }
 
