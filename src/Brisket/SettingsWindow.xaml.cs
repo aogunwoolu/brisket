@@ -37,7 +37,10 @@ public partial class SettingsWindow : Window
             .ToList();
 
         PinboardWhere.Text = _app.Pinboards.InOneDrive ? "Synced with OneDrive" : "Stored on this PC";
-        PinboardPath.Text = _app.Pinboards.Folder;
+        PinboardPath.Text = _app.Pinboards.LastSyncedIn is { } synced
+            ? $"{_app.Pinboards.Folder}. Last change from another PC at {synced:HH:mm}."
+            : _app.Pinboards.Folder;
+        ShowPhone();
         VersionText.Text = $"Brisket {typeof(App).Assembly.GetName().Version?.ToString(3)}";
         RefreshSummary();
         _loading = false;
@@ -195,6 +198,29 @@ public partial class SettingsWindow : Window
 
     private void OpenPinFolder_Click(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo(_app.Pinboards.Folder) { UseShellExecute = true });
+
+    // Phone
+
+    private void ShowPhone()
+    {
+        var running = Process.GetProcessesByName("PhoneExperienceHost").Length > 0;
+        var installed = running || Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", "Microsoft.YourPhone_8wekyb3d8bbwe"));
+        PhoneStatus.Text = running ? "Phone Link is running" : installed ? "Phone Link isn't running" : "Phone Link isn't installed";
+
+        var fromPhone = _app.Store.Query(new ClipQuery(Device: "Phone", Limit: 1000));
+        PhoneReceived.Text = fromPhone.Count == 0
+            ? "Nothing from your phone yet."
+            : $"{fromPhone.Count:N0} item{(fromPhone.Count == 1 ? "" : "s")} from your phone, the latest {fromPhone[0].TimeLabel.ToLowerInvariant()}.";
+    }
+
+    private void OpenPhoneLink_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\Microsoft.YourPhone_8wekyb3d8bbwe!App") { UseShellExecute = true }); }
+        catch { Process.Start(new ProcessStartInfo("ms-windows-store://pdp/?ProductId=9NMPJ99VJBWV") { UseShellExecute = true }); }
+    }
+
+    private void OpenMobileSettings_Click(object sender, RoutedEventArgs e) =>
+        Process.Start(new ProcessStartInfo("ms-settings:mobile-devices") { UseShellExecute = true });
 
     // MCP setup
 

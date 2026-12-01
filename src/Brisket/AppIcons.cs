@@ -64,5 +64,5 @@ public static class AppIcons
     }
 
     public static bool IsPhone(string? path) =>
-        path is not null && Path.GetFileNameWithoutExtension(path).ToLowerInvariant() is "phoneexperiencehost" or "crossdeviceservice" or "yourphone";
+        path is not null && Path.GetFileNameWithoutExtension(path).ToLowerInvariant() is "phoneexperiencehost" or "crossdeviceservice" or "crossdeviceresume" or "yourphone";
 }

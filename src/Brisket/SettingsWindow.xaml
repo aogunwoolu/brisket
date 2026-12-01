@@ -154,6 +154,33 @@
                 </Grid>
             </Border>
 
+            <TextBlock Style="{StaticResource SectionLabel}" Text="Phone" />
+            <Border Style="{StaticResource Group}">
+                <StackPanel>
+                    <Grid Margin="16,12,14,12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock x:Name="PhoneStatus" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="PhoneReceived" Style="{StaticResource RowHint}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource Quiet}" Content="Open Phone Link" VerticalAlignment="Center" Click="OpenPhoneLink_Click" />
+                    </Grid>
+                    <Rectangle Style="{StaticResource Divider}" />
+                    <StackPanel Margin="16,12,14,14">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Set it up on an Android phone" />
+                        <TextBlock Style="{StaticResource RowHint}" Margin="0,4,0,0"
+                                   Text="1. Link your phone in Phone Link (it uses the Link to Windows app on the phone)." />
+                        <TextBlock Style="{StaticResource RowHint}"
+                                   Text="2. In Phone Link's settings, under Features, turn on cross-device copy and paste. Things you copy on the phone then land in Brisket, marked Phone." />
+                        <TextBlock Style="{StaticResource RowHint}"
+                                   Text="3. If you see an option to let the phone access this PC's clipboard, turn it on too. Whatever you copy or paste from Brisket then shows up in Gboard's clipboard suggestions." />
+                        <TextBlock Style="{StaticResource RowHint}" Margin="0,6,0,0"
+                                   Text="Pinboards don't go to the phone this way; they sync between PCs through OneDrive." />
+                        <Button Style="{StaticResource Quiet}" Content="Windows mobile device settings" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OpenMobileSettings_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <TextBlock Style="{StaticResource SectionLabel}" Text="AI assistants" />
             <Border Style="{StaticResource Group}">
                 <StackPanel>

@@ -84,7 +84,7 @@ public sealed class ClipboardWatcher : IDisposable
         var item = new ClipItem
         {
             AppPath = appPath,
-            AppName = AppIcons.NameOf(appPath),
+            AppName = AppIcons.IsPhone(appPath) ? "Phone" : AppIcons.NameOf(appPath),
             Device = AppIcons.IsPhone(appPath) ? "Phone" : "This PC",
             Created = DateTime.Now,
             Used = DateTime.Now,

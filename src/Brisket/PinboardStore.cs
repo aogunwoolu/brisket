@@ -10,6 +10,10 @@ namespace Brisket;
 /// <summary>
 /// Pinboards live in one JSON file plus an images folder. If OneDrive is set up they're kept in
 /// OneDrive\Brisket so they sync to your other PCs and are backed up; otherwise they stay local.
+///
+/// Syncing: when two PCs change pinboards at about the same time, OneDrive keeps both versions and
+/// names the second "pinboards-PCNAME.json". Brisket merges any such copies back in and deletes them.
+/// Deleted boards and items are remembered, so a stale copy can't bring them back.
 /// </summary>
 public sealed class PinboardStore
 {
@@ -19,8 +23,16 @@ public sealed class PinboardStore
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    private sealed class FileShape
+    {
+        public int Version { get; set; } = 2;
+        public List<Pinboard> Boards { get; set; } = new();
+        public List<string> Removed { get; set; } = new();
+    }
+
     private readonly FileSystemWatcher? _watcher;
     private DateTime _lastWrite;
+    private List<string> _removed = new();
 
     public static readonly string[] Colors = { "#8A8A8A", "#C0563F", "#C9933A", "#5E8F5A", "#4C7BA8", "#8A64A8" };
 
@@ -31,6 +43,9 @@ public sealed class PinboardStore
     public List<Pinboard> Boards { get; private set; } = new();
     public event Action? Changed;
 
+    /// <summary>When pinboards last arrived from another PC (null if not since Brisket started).</summary>
+    public DateTime? LastSyncedIn { get; private set; }
+
     public PinboardStore(bool watch = true)
     {
         var oneDrive = Environment.GetEnvironmentVariable("OneDrive");
@@ -38,39 +53,99 @@ public sealed class PinboardStore
             ? Path.Combine(oneDrive, "Brisket")
             : Path.Combine(ClipStore.Folder, "pinboards");
         Directory.CreateDirectory(ImageFolder);
-        Load();
+        Load(mergeConflicts: watch);
         if (!watch) return;
 
-        // Pick up changes that arrive from another PC through OneDrive.
+        // Pick up changes (and conflict copies) that arrive from another PC through OneDrive.
         try
         {
-            _watcher = new FileSystemWatcher(Folder, "pinboards.json") { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size };
-            _watcher.Changed += (_, _) =>
+            _watcher = new FileSystemWatcher(Folder, "pinboards*.json")
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
+            };
+            FileSystemEventHandler onChange = (_, _) =>
             {
                 if ((DateTime.Now - _lastWrite).TotalSeconds < 2) return; // our own save
-                System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { Load(); Changed?.Invoke(); });
+                System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    Load(mergeConflicts: true);
+                    LastSyncedIn = DateTime.Now;
+                    Changed?.Invoke();
+                });
             };
+            _watcher.Changed += onChange;
+            _watcher.Created += onChange;
+            _watcher.Renamed += (s, e) => onChange(s, e);
             _watcher.EnableRaisingEvents = true;
         }
         catch
         {
-            // Watching is a nice-to-have.
+            // Watching is a nice-to-have; changes still load next time Brisket starts.
         }
     }
 
     public bool InOneDrive => Folder.Contains("OneDrive", StringComparison.OrdinalIgnoreCase);
 
-    private void Load()
+    // Loading and merging
+
+    private void Load(bool mergeConflicts)
     {
+        if (Read(FilePath) is { } main)
+        {
+            Boards = main.Boards;
+            _removed = main.Removed;
+        }
+
+        if (!mergeConflicts) { FixPaths(); return; }
+
+        var merged = false;
+        foreach (var conflict in Directory.EnumerateFiles(Folder, "pinboards-*.json").ToList())
+        {
+            if (Read(conflict) is not { } other) continue;
+            Merge(other);
+            try { File.Delete(conflict); } catch { }
+            merged = true;
+        }
+        FixPaths();
+        if (merged) Save();
+    }
+
+    private static FileShape? Read(string path)
+    {
+        if (!File.Exists(path)) return null;
         try
         {
-            if (File.Exists(FilePath))
-                Boards = JsonSerializer.Deserialize<List<Pinboard>>(File.ReadAllText(FilePath), Json) ?? new();
+            var text = File.ReadAllText(path);
+            // Version 1 was just a list of boards.
+            if (text.TrimStart().StartsWith('['))
+                return new FileShape { Boards = JsonSerializer.Deserialize<List<Pinboard>>(text, Json) ?? new() };
+            return JsonSerializer.Deserialize<FileShape>(text, Json);
         }
         catch
         {
-            // Partly-synced file: keep what we had and try again on the next change.
+            return null; // partly-synced file: try again on the next change
         }
+    }
+
+    /// <summary>Adds anything from another copy that this one doesn't have, respecting deletions on both sides.</summary>
+    private void Merge(FileShape other)
+    {
+        var removed = new HashSet<string>(_removed.Concat(other.Removed));
+        foreach (var theirs in other.Boards)
+        {
+            if (removed.Contains(theirs.Id)) continue;
+            var mine = Boards.FirstOrDefault(b => b.Id == theirs.Id);
+            if (mine is null) { Boards.Add(theirs); continue; }
+            foreach (var item in theirs.Items.Where(i => i.PinId is not null && mine.Items.All(m => m.PinId != i.PinId)))
+                mine.Items.Add(item);
+        }
+        Boards.RemoveAll(b => removed.Contains(b.Id));
+        foreach (var board in Boards) board.Items.RemoveAll(i => i.PinId is not null && removed.Contains(i.PinId));
+        _removed = removed.ToList();
+    }
+
+    private void FixPaths()
+    {
         foreach (var board in Boards)
             foreach (var item in board.Items)
                 if (item.ImagePath is { } rel && !Path.IsPathRooted(rel))
@@ -80,20 +155,28 @@ public sealed class PinboardStore
                 }
     }
 
+    // Saving
+
     public void Save()
     {
         _lastWrite = DateTime.Now;
-        // Store image paths relative to the folder so they work on every PC.
-        var copy = Boards.Select(b => new Pinboard
+        // Image paths are stored relative to the folder so they work on every PC.
+        var shape = new FileShape
         {
-            Id = b.Id, Name = b.Name, Color = b.Color,
-            Items = b.Items.Select(i => Clone(i, i.ImagePath is { } p && p.StartsWith(Folder, StringComparison.OrdinalIgnoreCase) ? Path.GetRelativePath(Folder, p) : i.ImagePath)).ToList(),
-        }).ToList();
+            Boards = Boards.Select(b => new Pinboard
+            {
+                Id = b.Id, Name = b.Name, Color = b.Color,
+                Items = b.Items.Select(i => Clone(i, i.ImagePath is { } p && p.StartsWith(Folder, StringComparison.OrdinalIgnoreCase) ? Path.GetRelativePath(Folder, p) : i.ImagePath)).ToList(),
+            }).ToList(),
+            Removed = _removed.TakeLast(2000).ToList(),
+        };
         var tmp = FilePath + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(copy, Json));
+        File.WriteAllText(tmp, JsonSerializer.Serialize(shape, Json));
         File.Move(tmp, FilePath, overwrite: true);
         Changed?.Invoke();
     }
+
+    // Changes
 
     public Pinboard Create(string name, string color)
     {
@@ -106,6 +189,7 @@ public sealed class PinboardStore
     public void Delete(Pinboard board)
     {
         Boards.Remove(board);
+        _removed.Add(board.Id);
         foreach (var item in board.Items) DeleteImage(item);
         Save();
     }
@@ -131,6 +215,7 @@ public sealed class PinboardStore
     public void Remove(Pinboard board, ClipItem item)
     {
         board.Items.RemoveAll(i => i.PinId == item.PinId);
+        if (item.PinId is not null) _removed.Add(item.PinId);
         DeleteImage(item);
         Save();
     }
