@@ -33,6 +33,7 @@
 
     <StackPanel>
         <Grid Height="64" Background="{DynamicResource DotCanvas}">
+            <Rectangle Fill="{DynamicResource CanvasFade}" IsHitTestVisible="False" />
             <StackPanel Margin="16,0" VerticalAlignment="Center">
                 <TextBlock Text="Brisket" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
                 <TextBlock x:Name="Summary" Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource Ink2}" />

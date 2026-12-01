@@ -31,6 +31,8 @@ public static class Palette
         Set(resources, "Ink2",    dark ? "#A6A6A6" : "#5E5E5E");
         Set(resources, "Ink3",    dark ? "#6E6E6E" : "#8C8C8C");
         resources["DotCanvas"] = DotGrid(dark ? "#0D0D0D" : "#FAFAFA", dark ? "#2E2E2E" : "#D3D3D3");
+        resources["CanvasFade"] = Fade(dark ? "#000000" : "#FAFAFA");
+        resources["ShelfFade"] = ShelfFade(dark ? "#000000" : "#FAFAFA");
     }
 
     private static void Set(ResourceDictionary r, string key, string hex)
@@ -64,4 +66,33 @@ public static class Palette
         brush.Freeze();
         return brush;
     }
-}
+
+    /// <summary>A soft vignette laid over the dot grid so the dots fade out toward the edges.</summary>
+    private static Brush Fade(string edge)
+    {
+        var c = (Color)ColorConverter.ConvertFromString(edge);
+        var brush = new RadialGradientBrush
+        {
+            Center = new Point(0.5, 0.5), GradientOrigin = new Point(0.5, 0.5), RadiusX = 0.62, RadiusY = 0.62,
+        };
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.42));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(150, c.R, c.G, c.B), 0.78));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(255, c.R, c.G, c.B), 1.0));
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>The shelf is a wide, short strip, so it gets a gentler fade that mostly darkens the far ends.</summary>
+    private static Brush ShelfFade(string edge)
+    {
+        var c = (Color)ColorConverter.ConvertFromString(edge);
+        var brush = new RadialGradientBrush
+        {
+            Center = new Point(0.5, 0.45), GradientOrigin = new Point(0.5, 0.45), RadiusX = 0.62, RadiusY = 1.1,
+        };
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.55));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(120, c.R, c.G, c.B), 0.85));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(235, c.R, c.G, c.B), 1.0));
+        brush.Freeze();
+        return brush;
+    }}

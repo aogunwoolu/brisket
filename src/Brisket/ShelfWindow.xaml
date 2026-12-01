@@ -199,6 +199,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <Rectangle Grid.RowSpan="3" Fill="{DynamicResource ShelfFade}" IsHitTestVisible="False" />
         <Rectangle Height="1" VerticalAlignment="Top" Fill="{DynamicResource Line}" Grid.RowSpan="3" />
 
         <!-- Header: pinboards on the left, filters and search on the right -->
