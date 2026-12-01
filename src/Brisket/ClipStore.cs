@@ -22,10 +22,19 @@ public sealed class ClipStore : IDisposable
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Brisket");
     public static string ImageFolder => Path.Combine(Folder, "images");
 
-    public ClipStore()
+    /// <param name="readOnly">Open without the ability to change anything (used by the MCP server).</param>
+    public ClipStore(bool readOnly = false)
     {
+        var path = Path.Combine(Folder, "brisket.db");
+        if (readOnly)
+        {
+            _db = new SqliteConnection($"Data Source={path};Mode=ReadOnly");
+            _db.Open();
+            return;
+        }
+
         Directory.CreateDirectory(ImageFolder);
-        _db = new SqliteConnection($"Data Source={Path.Combine(Folder, "brisket.db")}");
+        _db = new SqliteConnection($"Data Source={path}");
         _db.Open();
         Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
         Exec("""
@@ -204,6 +213,18 @@ public sealed class ClipStore : IDisposable
     }
 
     public void Clear() => Prune(DateTime.MaxValue);
+
+    /// <summary>Images that haven't been through OCR yet, newest first.</summary>
+    public List<ClipItem> ImagesWithoutOcr(int limit)
+    {
+        using var cmd = Cmd("SELECT * FROM items WHERE kind=$kind AND ocr IS NULL ORDER BY used DESC LIMIT $limit");
+        cmd.Parameters.AddWithValue("$kind", (int)ClipKind.Image);
+        cmd.Parameters.AddWithValue("$limit", limit);
+        var list = new List<ClipItem>();
+        using var r = cmd.ExecuteReader();
+        while (r.Read()) list.Add(Read(r));
+        return list;
+    }
 
     public long Count()
     {

@@ -76,11 +76,34 @@
                     <Grid Margin="16,12,14,12">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,16,0">
-                            <TextBlock Style="{StaticResource RowTitle}" Text="Shortcut" />
-                            <TextBlock x:Name="ShortcutHint" Style="{StaticResource RowHint}" Text="Opens the shelf from anywhere." />
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Open the shelf" />
+                            <TextBlock x:Name="ShortcutHint" Style="{StaticResource RowHint}" Text="Click the shortcut, then press the keys you want." />
                         </StackPanel>
-                        <ComboBox x:Name="ShortcutBox" Grid.Column="1" Width="160" VerticalAlignment="Center" SelectionChanged="ShortcutBox_SelectionChanged"
-                                  AutomationProperties.Name="Shortcut" />
+                        <Button x:Name="ShortcutButton" Grid.Column="1" Style="{StaticResource Quiet}" MinWidth="150" VerticalAlignment="Center"
+                                Tag="1" Click="Record_Click" AutomationProperties.Name="Shelf shortcut" />
+                    </Grid>
+                    <Rectangle Style="{StaticResource Divider}" />
+                    <Grid Margin="16,12,14,12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Start a paste stack" />
+                            <TextBlock x:Name="StackShortcutHint" Style="{StaticResource RowHint}"
+                                       Text="Copy several things, then each Ctrl+V pastes the next one." />
+                        </StackPanel>
+                        <Button x:Name="StackShortcutButton" Grid.Column="1" Style="{StaticResource Quiet}" MinWidth="150" VerticalAlignment="Center"
+                                Tag="2" Click="Record_Click" AutomationProperties.Name="Paste stack shortcut" />
+                    </Grid>
+                    <Rectangle Style="{StaticResource Divider}" />
+                    <Grid Margin="16,12,14,12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Paste stack order" />
+                        </StackPanel>
+                        <ComboBox x:Name="StackOrderBox" Grid.Column="1" Width="150" VerticalAlignment="Center" SelectionChanged="StackOrder_SelectionChanged"
+                                  AutomationProperties.Name="Paste stack order">
+                            <ComboBoxItem Content="In copy order" />
+                            <ComboBoxItem Content="Newest first" />
+                        </ComboBox>
                     </Grid>
                     <Rectangle Style="{StaticResource Divider}" />
                     <Grid Margin="16,12,14,12">
@@ -129,6 +152,32 @@
                     </StackPanel>
                     <Button Grid.Column="1" Style="{StaticResource Quiet}" Content="Open folder" VerticalAlignment="Center" Click="OpenPinFolder_Click" />
                 </Grid>
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionLabel}" Text="AI assistants" />
+            <Border Style="{StaticResource Group}">
+                <StackPanel>
+                    <Grid Margin="16,12,14,12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Let AI assistants read Brisket" />
+                            <TextBlock Style="{StaticResource RowHint}"
+                                       Text="Claude, Cursor, Codex and other MCP clients you set up can search your history and pinboards. They can't change anything." />
+                        </StackPanel>
+                        <CheckBox x:Name="McpSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                  AutomationProperties.Name="Let AI assistants read Brisket" Click="McpSwitch_Click" />
+                    </Grid>
+                    <Rectangle Style="{StaticResource Divider}" />
+                    <StackPanel Margin="16,12,14,14">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Set it up" />
+                        <TextBlock x:Name="McpHint" Style="{StaticResource RowHint}" Text="Copy the command for your assistant and run or paste it there." />
+                        <WrapPanel Margin="0,10,0,0">
+                            <Button Style="{StaticResource Quiet}" Content="Claude Code command" Margin="0,0,8,8" Click="CopyClaudeCode_Click" />
+                            <Button Style="{StaticResource Quiet}" Content="Codex command" Margin="0,0,8,8" Click="CopyCodex_Click" />
+                            <Button Style="{StaticResource Quiet}" Content="JSON for Cursor or Claude Desktop" Margin="0,0,8,8" Click="CopyJson_Click" />
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
             </Border>
 
             <TextBlock x:Name="VersionText" Margin="2,18,0,0" FontSize="12" Foreground="{DynamicResource Ink3}" />

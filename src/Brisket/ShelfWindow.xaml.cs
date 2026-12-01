@@ -353,7 +353,21 @@ public partial class ShelfWindow : Window
         AddMenu(items.Count > 1 ? $"Paste {items.Count} items" : "Paste", "Enter", () => _ = Paste(items, false));
         AddMenu("Paste as plain text", "Shift+Enter", () => _ = Paste(items, true));
         AddMenu("Copy", "Ctrl+C", () => { Paster.Copy(items, false, _app.Watcher); Close2(); });
+        if (items.Count > 1)
+            AddMenu("Paste one by one", "", () =>
+            {
+                // Load them into a paste stack, go back to the app, and let each Ctrl+V take the next.
+                _app.StartStack(items);
+                Native.RestoreFocus(_target, _targetFocus);
+                Close2();
+            });
         if (single is { IsTextual: true }) AddMenu("Edit text", "F2", StartEdit);
+        if (single is { Kind: ClipKind.Image, Ocr.Length: > 0 })
+            AddMenu("Copy text from image", "", () =>
+            {
+                Paster.Copy(new[] { new ClipItem { Kind = ClipKind.Text, Text = single.Ocr! } }, plain: true, _app.Watcher);
+                Close2();
+            });
 
         CardMenu.Items.Add(new Separator());
         var pinTo = new MenuItem { Header = "Add to pinboard" };

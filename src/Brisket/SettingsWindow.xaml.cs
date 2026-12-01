@@ -2,8 +2,10 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace Brisket;
 
@@ -12,6 +14,7 @@ public partial class SettingsWindow : Window
     private readonly App _app = App.Current;
     private bool _loading = true;
     private bool _confirmClear;
+    private Button? _recording; // the shortcut button waiting for a key press
 
     public SettingsWindow()
     {
@@ -20,10 +23,10 @@ public partial class SettingsWindow : Window
 
         RecordSwitch.IsChecked = s.Recording;
         StartupSwitch.IsChecked = s.StartWithWindows;
+        McpSwitch.IsChecked = s.AllowMcp;
         KeepBox.SelectedItem = KeepBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => int.Parse((string)i.Tag) == s.KeepDays) ?? KeepBox.Items[2];
-        ShortcutBox.ItemsSource = Shortcuts.Options;
-        ShortcutBox.SelectedItem = s.Shortcut;
-        ShowShortcutState();
+        StackOrderBox.SelectedIndex = s.StackReverse ? 1 : 0;
+        ShowShortcuts();
 
         ExcludedList.ItemsSource = s.ExcludedApps.ToList();
         AddAppBox.ItemsSource = Process.GetProcesses()
@@ -46,10 +49,86 @@ public partial class SettingsWindow : Window
         Summary.Text = $"{_app.Store.Count():N0} items in history, using {size / 1024.0 / 1024.0:N1} MB on this PC.";
     }
 
-    private void ShowShortcutState() =>
+    // Shortcuts
+
+    private void ShowShortcuts()
+    {
+        ShortcutButton.Content = Shortcuts.Display(_app.Settings.Shortcut);
+        StackShortcutButton.Content = Shortcuts.Display(_app.Settings.StackShortcut);
         ShortcutHint.Text = _app.HotkeyFailed
-            ? $"{_app.Settings.Shortcut} is taken by another app. Pick a different one."
-            : "Opens the shelf from anywhere.";
+            ? $"{Shortcuts.Display(_app.Settings.Shortcut)} is taken by another app. Click it to record a different one."
+            : "Click the shortcut, then press the keys you want.";
+        StackShortcutHint.Text = _app.StackHotkeyFailed
+            ? $"{Shortcuts.Display(_app.Settings.StackShortcut)} is taken by another app. Click it to record a different one."
+            : "Copy several things, then each Ctrl+V pastes the next one.";
+    }
+
+    private void Record_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button) return;
+        if (_recording == button) { StopRecording(); return; }
+        StopRecording();
+        _recording = button;
+        _app.SuspendShortcuts(); // so pressing the current shortcut doesn't open the shelf
+        button.Content = "Press keys";
+        Hint(button).Text = "Press the new shortcut, with Ctrl, Alt, Shift or Win. Esc cancels.";
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (_recording is null) { base.OnPreviewKeyDown(e); return; }
+        e.Handled = true;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Escape) { StopRecording(); return; }
+
+        var shortcut = Shortcuts.FromKeyPress(Keyboard.Modifiers, key);
+        if (shortcut is null) return; // still holding modifiers, or a key that can't be a shortcut on its own
+
+        var isShelf = (string)_recording.Tag == "1";
+        var other = isShelf ? _app.Settings.StackShortcut : _app.Settings.Shortcut;
+        if (shortcut == other)
+        {
+            Hint(_recording).Text = $"{Shortcuts.Display(shortcut)} is already Brisket's other shortcut. Try another.";
+            return;
+        }
+
+        var id = isShelf ? App.HotkeyId : App.StackHotkeyId;
+        if (!_app.TryRegister(id, shortcut))
+        {
+            Hint(_recording).Text = $"{Shortcuts.Display(shortcut)} is taken by another app or by Windows. Try another.";
+            return;
+        }
+
+        if (isShelf) _app.Settings.Shortcut = shortcut; else _app.Settings.StackShortcut = shortcut;
+        _app.SaveSettings();
+        _recording = null;
+        _app.RegisterShortcuts();
+        ShowShortcuts();
+    }
+
+    private void StopRecording()
+    {
+        if (_recording is null) return;
+        _recording = null;
+        _app.RegisterShortcuts();
+        ShowShortcuts();
+    }
+
+    private TextBlock Hint(Button button) => button == ShortcutButton ? ShortcutHint : StackShortcutHint;
+
+    protected override void OnDeactivated(EventArgs e)
+    {
+        base.OnDeactivated(e);
+        StopRecording(); // never leave the shortcuts switched off
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        StopRecording();
+        base.OnClosed(e);
+    }
+
+    // Everything else
 
     private void RecordSwitch_Click(object sender, RoutedEventArgs e) => _app.SetRecording(RecordSwitch.IsChecked == true);
 
@@ -59,21 +138,25 @@ public partial class SettingsWindow : Window
         _app.SaveSettings();
     }
 
+    private void McpSwitch_Click(object sender, RoutedEventArgs e)
+    {
+        _app.Settings.AllowMcp = McpSwitch.IsChecked == true;
+        _app.SaveSettings();
+    }
+
+    private void StackOrder_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        _app.Settings.StackReverse = StackOrderBox.SelectedIndex == 1;
+        _app.SaveSettings();
+    }
+
     private void KeepBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || KeepBox.SelectedItem is not ComboBoxItem item) return;
         _app.Settings.KeepDays = int.Parse((string)item.Tag);
         _app.SaveSettings();
         RefreshSummary();
-    }
-
-    private void ShortcutBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || ShortcutBox.SelectedItem is not string shortcut) return;
-        _app.Settings.Shortcut = shortcut;
-        _app.SaveSettings();
-        _app.RegisterShortcut();
-        ShowShortcutState();
     }
 
     private void Clear_Click(object sender, RoutedEventArgs e)
@@ -112,4 +195,27 @@ public partial class SettingsWindow : Window
 
     private void OpenPinFolder_Click(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo(_app.Pinboards.Folder) { UseShellExecute = true });
+
+    // MCP setup
+
+    private static string Exe => Environment.ProcessPath ?? "Brisket.exe";
+
+    private void CopyClaudeCode_Click(object sender, RoutedEventArgs e) =>
+        CopyCommand($"claude mcp add --scope user brisket -- \"{Exe}\" --mcp", "Claude Code command copied. Run it in a terminal.");
+
+    private void CopyCodex_Click(object sender, RoutedEventArgs e) =>
+        CopyCommand($"codex mcp add brisket -- \"{Exe}\" --mcp", "Codex command copied. Run it in a terminal.");
+
+    private void CopyJson_Click(object sender, RoutedEventArgs e)
+    {
+        var json = JsonSerializer.Serialize(new { mcpServers = new { brisket = new { command = Exe, args = new[] { "--mcp" } } } },
+            new JsonSerializerOptions { WriteIndented = true });
+        CopyCommand(json, "Copied. Paste it into your Cursor or Claude Desktop MCP settings.");
+    }
+
+    private void CopyCommand(string text, string done)
+    {
+        Paster.Copy(new[] { new ClipItem { Kind = ClipKind.Code, Text = text } }, plain: true, _app.Watcher);
+        McpHint.Text = done;
+    }
 }

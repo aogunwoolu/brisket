@@ -53,7 +53,7 @@ public sealed class ClipItem
 
     [JsonIgnore] public string SizeLabel => Kind switch
     {
-        ClipKind.Image => $"{ImageWidth} × {ImageHeight}",
+        ClipKind.Image => string.IsNullOrEmpty(Ocr) ? $"{ImageWidth} × {ImageHeight}" : $"{ImageWidth} × {ImageHeight}, has text",
         ClipKind.File => "",
         _ => Text.Length == 1 ? "1 character" : $"{Text.Length:N0} characters",
     };

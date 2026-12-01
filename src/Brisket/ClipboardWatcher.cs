@@ -27,7 +27,7 @@ public sealed class ClipboardWatcher : IDisposable
     private uint _ignoreSequence;
 
     public event Action<ClipItem>? Captured;
-    public event Action? HotkeyPressed;
+    public event Action<int>? HotkeyPressed;
 
     public ClipboardWatcher(Settings settings, ClipStore store)
     {
@@ -56,7 +56,7 @@ public sealed class ClipboardWatcher : IDisposable
         }
         else if (msg == Native.WM_HOTKEY)
         {
-            HotkeyPressed?.Invoke();
+            HotkeyPressed?.Invoke(wParam.ToInt32());
             handled = true;
         }
         return IntPtr.Zero;

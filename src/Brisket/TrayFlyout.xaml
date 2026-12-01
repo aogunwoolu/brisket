@@ -59,6 +59,12 @@
                     <TextBlock x:Name="ShortcutNote" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Ink3}" />
                 </Grid>
             </Button>
+            <Button Style="{StaticResource MenuRow}" Click="Stack_Click">
+                <Grid>
+                    <TextBlock x:Name="StackLabel" Text="Start a paste stack" />
+                    <TextBlock x:Name="StackNote" HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Ink3}" />
+                </Grid>
+            </Button>
             <Button Style="{StaticResource MenuRow}" Click="Settings_Click">
                 <TextBlock Text="Settings" />
             </Button>

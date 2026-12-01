@@ -93,6 +93,9 @@ internal static class Native
     private const ushort VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_V = 0x56, VK_LWIN = 0x5B;
     private const uint KEYEVENTF_KEYUP = 0x2;
 
+    /// <summary>Marks keystrokes Brisket sends itself, so the paste stack can tell them apart from yours.</summary>
+    public static readonly IntPtr OwnKeystroke = new(0x4252534B);
+
     /// <summary>Releases any held modifiers, then presses Ctrl+V.</summary>
     public static void SendCtrlV()
     {
@@ -103,7 +106,7 @@ internal static class Native
         };
         var inputs = new INPUT[keys.Length];
         for (var i = 0; i < keys.Length; i++)
-            inputs[i] = new INPUT { type = 1, ki = new KEYBDINPUT { wVk = keys[i].vk, dwFlags = keys[i].up ? KEYEVENTF_KEYUP : 0 } };
+            inputs[i] = new INPUT { type = 1, ki = new KEYBDINPUT { wVk = keys[i].vk, dwFlags = keys[i].up ? KEYEVENTF_KEYUP : 0, dwExtraInfo = OwnKeystroke } };
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 

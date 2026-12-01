@@ -31,7 +31,7 @@ public sealed class PinboardStore
     public List<Pinboard> Boards { get; private set; } = new();
     public event Action? Changed;
 
-    public PinboardStore()
+    public PinboardStore(bool watch = true)
     {
         var oneDrive = Environment.GetEnvironmentVariable("OneDrive");
         Folder = !string.IsNullOrEmpty(oneDrive) && Directory.Exists(oneDrive)
@@ -39,6 +39,7 @@ public sealed class PinboardStore
             : Path.Combine(ClipStore.Folder, "pinboards");
         Directory.CreateDirectory(ImageFolder);
         Load();
+        if (!watch) return;
 
         // Pick up changes that arrive from another PC through OneDrive.
         try

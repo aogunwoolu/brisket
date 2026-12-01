@@ -21,7 +21,9 @@ public partial class TrayFlyout : Window
         Left = -10000; Top = -10000;
 
         RecordSwitch.IsChecked = _app.Settings.Recording;
-        ShortcutNote.Text = _app.Settings.Shortcut;
+        ShortcutNote.Text = Shortcuts.Display(_app.Settings.Shortcut);
+        StackLabel.Text = _app.Stack.Active ? "Stop the paste stack" : "Start a paste stack";
+        StackNote.Text = Shortcuts.Display(_app.Settings.StackShortcut);
         var boards = _app.Pinboards.Boards.Count;
         Summary.Text = $"{_app.Store.Count():N0} in history, {boards} pinboard{(boards == 1 ? "" : "s")}";
     }
@@ -46,6 +48,7 @@ public partial class TrayFlyout : Window
     private void RecordSwitch_Click(object sender, RoutedEventArgs e) => _app.SetRecording(RecordSwitch.IsChecked == true);
     private void Open_Click(object sender, RoutedEventArgs e) => _app.OpenShelf();
     private void Settings_Click(object sender, RoutedEventArgs e) => _app.OpenSettings();
+    private void Stack_Click(object sender, RoutedEventArgs e) { Close(); _app.ToggleStack(); }
     private void Quit_Click(object sender, RoutedEventArgs e) { Close(); _app.Quit(); }
 
     protected override void OnDeactivated(EventArgs e)

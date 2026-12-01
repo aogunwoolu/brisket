@@ -12,7 +12,9 @@ public partial class App : Application
 {
     private const string InstanceMutexName = @"Local\Brisket.SingleInstance";
     private const string ShowEventName = @"Local\Brisket.Show";
-    private const int HotkeyId = 1;
+    private const string SettingsEventName = @"Local\Brisket.Settings";
+    public const int HotkeyId = 1;
+    public const int StackHotkeyId = 2;
 
     private Mutex? _instanceMutex;
     private EventWaitHandle? _showEvent;
@@ -36,23 +38,40 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // "Brisket.exe --mcp" is started by AI assistants: no window, no tray, just the read-only MCP server.
+        if (e.Args.Contains("--mcp"))
+        {
+            McpServer.Run();
+            Shutdown();
+            return;
+        }
+
         _instanceMutex = new Mutex(true, InstanceMutexName, out var first);
         if (!first)
         {
-            try { EventWaitHandle.OpenExisting(ShowEventName).Set(); } catch { }
+            try { EventWaitHandle.OpenExisting(e.Args.Contains("--settings") ? SettingsEventName : ShowEventName).Set(); } catch { }
             Shutdown();
             return;
         }
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         new Thread(() => { while (_showEvent.WaitOne()) Dispatcher.BeginInvoke(OpenShelf); }) { IsBackground = true }.Start();
+        var settingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, SettingsEventName);
+        new Thread(() => { while (settingsEvent.WaitOne()) Dispatcher.BeginInvoke(OpenSettings); }) { IsBackground = true }.Start();
 
         Settings = Settings.Load();
         Store = new ClipStore();
         Pinboards = new PinboardStore();
         Watcher = new ClipboardWatcher(Settings, Store);
-        Watcher.HotkeyPressed += ToggleShelf;
+        Watcher.HotkeyPressed += id => { if (id == HotkeyId) ToggleShelf(); else if (id == StackHotkeyId) ToggleStack(); };
+        Stack = new PasteStack(this);
+        Stack.Changed += OnStackChanged;
+        Watcher.Captured += item =>
+        {
+            Stack.Add(item);
+            if (item.Kind == ClipKind.Image && item.Ocr is null) _ = ReadImageText(item);
+        };
         StartupEntry.Set(Settings.StartWithWindows);
-        RegisterShortcut();
+        RegisterShortcuts();
 
         Palette.Apply(Resources);
         CreateTray();
@@ -67,20 +86,77 @@ public partial class App : Application
         // The shelf window is built once, up front, so the shortcut opens it instantly.
         _shelf = new ShelfWindow();
 
-        if (!e.Args.Contains("--background")) OpenShelf();
+        // Read text from any images that haven't been through OCR yet (e.g. copied before this version).
+        _ = BackfillOcr();
+
+        if (e.Args.Contains("--settings")) OpenSettings();
+        else if (!e.Args.Contains("--background")) OpenShelf();
         else ScheduleTrim();
     }
 
-    // Shortcut
+    // Shortcuts
 
-    public bool RegisterShortcut()
+    public PasteStack Stack { get; private set; } = null!;
+    public bool StackHotkeyFailed { get; private set; }
+
+    public void RegisterShortcuts()
+    {
+        HotkeyFailed = !TryRegister(HotkeyId, Settings.Shortcut);
+        StackHotkeyFailed = !TryRegister(StackHotkeyId, Settings.StackShortcut);
+        if (HotkeyFailed)
+            _tray?.ShowBalloonTip(6000, "Shortcut in use", $"Another app is using {Shortcuts.Display(Settings.Shortcut)}. Pick a different one in Brisket's settings.", Forms.ToolTipIcon.None);
+    }
+
+    /// <summary>Registers a global shortcut. Returns false if it's invalid or another app already has it.</summary>
+    public bool TryRegister(int id, string shortcut)
+    {
+        Native.UnregisterHotKey(Watcher.Handle, id);
+        return Shortcuts.TryParse(shortcut, out var mods, out var key)
+               && Native.RegisterHotKey(Watcher.Handle, id, mods | Native.MOD_NOREPEAT, key);
+    }
+
+    /// <summary>Stops listening for both shortcuts, so they can be pressed while recording a new one.</summary>
+    public void SuspendShortcuts()
     {
         Native.UnregisterHotKey(Watcher.Handle, HotkeyId);
-        var (mods, key) = Shortcuts.Parse(Settings.Shortcut);
-        HotkeyFailed = !Native.RegisterHotKey(Watcher.Handle, HotkeyId, mods | Native.MOD_NOREPEAT, key);
-        if (HotkeyFailed)
-            _tray?.ShowBalloonTip(6000, "Shortcut in use", $"Another app is using {Settings.Shortcut}. Pick a different one in Brisket's settings.", Forms.ToolTipIcon.None);
-        return !HotkeyFailed;
+        Native.UnregisterHotKey(Watcher.Handle, StackHotkeyId);
+    }
+
+    // Paste stack
+
+    private StackPill? _pill;
+
+    public void ToggleStack() => Stack.Toggle();
+
+    public void StartStack(System.Collections.Generic.IEnumerable<ClipItem> items) => Stack.Start(items);
+
+    private void OnStackChanged()
+    {
+        if (Stack.Active && _pill is null)
+        {
+            _pill = new StackPill();
+            _pill.Closed += (_, _) => { _pill = null; ScheduleTrim(); };
+            _pill.Show();
+        }
+        UpdateTray();
+    }
+
+    // OCR
+
+    private async System.Threading.Tasks.Task ReadImageText(ClipItem item)
+    {
+        if (item.ImagePath is null) return;
+        var text = await Ocr.ReadAsync(item.ImagePath);
+        Store.SetOcr(item.Id, text);
+        item.Ocr = text;
+    }
+
+    private async System.Threading.Tasks.Task BackfillOcr()
+    {
+        await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(20)); // after start-up has settled
+        if (!Ocr.Available) return;
+        foreach (var item in Store.ImagesWithoutOcr(300))
+            await ReadImageText(item);
     }
 
     // Shelf
@@ -147,7 +223,7 @@ public partial class App : Application
         if (_tray is null) return;
         var icon = IconStore.Tray(Settings.Recording);
         if (!ReferenceEquals(_tray.Icon, icon)) _tray.Icon = icon;
-        var text = Settings.Recording ? $"Brisket: {Settings.Shortcut} opens the shelf" : "Brisket: recording paused";
+        var text = Stack.Active ? "Brisket: paste stack active" : Settings.Recording ? $"Brisket: {Shortcuts.Display(Settings.Shortcut)} opens the shelf" : "Brisket: recording paused";
         if (_tray.Text != text) _tray.Text = text;
     }
 
@@ -175,7 +251,8 @@ public partial class App : Application
     {
         if (Watcher is not null)
         {
-            Native.UnregisterHotKey(Watcher.Handle, HotkeyId);
+            Stack?.Stop();
+            SuspendShortcuts();
             Watcher.Dispose();
         }
         Store?.Dispose();

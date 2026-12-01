@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
+using System.Windows.Input;
 using Microsoft.Win32;
 
 namespace Brisket;
@@ -14,6 +16,14 @@ public sealed class Settings
     public int KeepDays { get; set; } = 30;
 
     public string Shortcut { get; set; } = "Ctrl+Shift+V";
+    public string StackShortcut { get; set; } = "Ctrl+Alt+C";
+
+    /// <summary>Paste stack order: false pastes in the order things were copied, true pastes the last one first.</summary>
+    public bool StackReverse { get; set; }
+
+    /// <summary>Whether AI assistants connected over MCP may read the history and pinboards.</summary>
+    public bool AllowMcp { get; set; } = true;
+
     public bool StartWithWindows { get; set; } = true;
 
     /// <summary>Program file names (without .exe) whose copies are never recorded.</summary>
@@ -22,7 +32,7 @@ public sealed class Settings
         "1Password", "Bitwarden", "KeePass", "KeePassXC", "LastPass", "Dashlane", "NordPass", "Keeper", "Enpass", "ProtonPass",
     };
 
-    private static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Brisket");
+    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Brisket");
     private static string FilePath => Path.Combine(Folder, "settings.json");
 
     public static Settings Load()
@@ -46,17 +56,80 @@ public sealed class Settings
     }
 }
 
+/// <summary>
+/// Keyboard shortcuts stored as text like "Ctrl+Shift+V". The last part is a WPF key name;
+/// everything before it is a modifier.
+/// </summary>
 public static class Shortcuts
 {
-    public static readonly string[] Options = { "Ctrl+Shift+V", "Ctrl+Alt+V", "Ctrl+Shift+Space", "Alt+V" };
-
-    public static (uint Modifiers, uint Key) Parse(string s) => s switch
+    public static bool TryParse(string text, out uint modifiers, out uint virtualKey)
     {
-        "Ctrl+Alt+V" => (Native.MOD_CONTROL | Native.MOD_ALT, 0x56),
-        "Ctrl+Shift+Space" => (Native.MOD_CONTROL | Native.MOD_SHIFT, 0x20),
-        "Alt+V" => (Native.MOD_ALT, 0x56),
-        _ => (Native.MOD_CONTROL | Native.MOD_SHIFT, 0x56),
-    };
+        modifiers = 0;
+        virtualKey = 0;
+        var parts = text.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0) return false;
+        foreach (var mod in parts[..^1])
+        {
+            modifiers |= mod switch
+            {
+                "Ctrl" => Native.MOD_CONTROL,
+                "Alt" => Native.MOD_ALT,
+                "Shift" => Native.MOD_SHIFT,
+                "Win" => Native.MOD_WIN,
+                _ => 0u,
+            };
+        }
+        if (!Enum.TryParse<Key>(parts[^1], out var key) || key == Key.None) return false;
+        virtualKey = (uint)KeyInterop.VirtualKeyFromKey(key);
+        return virtualKey != 0;
+    }
+
+    /// <summary>Turns a key press into a shortcut, or returns null if it isn't usable on its own.</summary>
+    public static string? FromKeyPress(ModifierKeys modifiers, Key key)
+    {
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift
+                or Key.LWin or Key.RWin or Key.System or Key.None or Key.Escape)
+            return null;
+
+        var isFunctionKey = key is >= Key.F1 and <= Key.F24;
+        if (modifiers == ModifierKeys.None && !isFunctionKey) return null;
+        if (modifiers == ModifierKeys.Shift && !isFunctionKey) return null; // Shift+letter would just type a capital
+
+        var parts = new List<string>();
+        if (modifiers.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
+        if (modifiers.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
+        if (modifiers.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
+        if (modifiers.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
+        parts.Add(key.ToString());
+        return string.Join("+", parts);
+    }
+
+    /// <summary>How a shortcut is shown to people: "Ctrl+Shift+1" rather than "Ctrl+Shift+D1".</summary>
+    public static string Display(string text)
+    {
+        var parts = text.Split('+');
+        parts[^1] = parts[^1] switch
+        {
+            var k when k.Length == 2 && k[0] == 'D' && char.IsDigit(k[1]) => k[1..],
+            var k when k.StartsWith("NumPad") => "Num " + k[6..],
+            "OemTilde" or "Oem3" => "`",
+            "OemComma" => ",",
+            "OemPeriod" => ".",
+            "OemQuestion" or "Oem2" => "/",
+            "OemMinus" => "-",
+            "OemPlus" => "=",
+            "OemSemicolon" or "Oem1" => ";",
+            "OemQuotes" or "Oem7" => "'",
+            "OemOpenBrackets" or "Oem4" => "[",
+            "OemCloseBrackets" or "Oem6" => "]",
+            "OemPipe" or "Oem5" => "\\",
+            "Return" => "Enter",
+            "Next" => "Page Down",
+            "Prior" => "Page Up",
+            var k => k,
+        };
+        return string.Join("+", parts);
+    }
 }
 
 public static class StartupEntry
