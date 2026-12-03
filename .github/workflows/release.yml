@@ -23,8 +23,8 @@ jobs:
           $version = '${{ github.ref_name }}'.TrimStart('v')
           # Small build: needs the .NET 10 Desktop Runtime installed.
           dotnet publish src/Brisket -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=$version -o out/small
-          # Standalone build: larger, runs without installing anything.
-          dotnet publish src/Brisket -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=$version -o out/standalone
+          # Standalone build: larger, runs without installing anything. Compressed, which costs a moment at start-up but more than halves the download.
+          dotnet publish src/Brisket -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=$version -o out/standalone
           Copy-Item out/small/Brisket.exe "Brisket-$version.exe"
           Compress-Archive out/standalone/Brisket.exe "Brisket-$version-standalone.zip"
 
