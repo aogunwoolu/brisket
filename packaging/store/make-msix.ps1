@@ -10,7 +10,7 @@
 param(
     [string]$IdentityName = 'Brisket.Placeholder',
     [string]$Publisher = 'CN=00000000-0000-0000-0000-000000000000',
-    [string]$PublisherDisplayName = 'Abi Ogunwoolu',
+    [string]$PublisherDisplayName = 'aogunwoolu',   # must match Partner Center exactly
     [string]$Version,                       # defaults to <Version> in the project file
     [string[]]$Architectures = @('x64', 'arm64')
 )
