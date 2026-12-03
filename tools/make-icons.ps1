@@ -1,5 +1,6 @@
 # Draws Brisket's icons (three fanned slices, which also read as a stack of clipboard cards)
 # and writes them to src/Brisket/Assets as .ico files. Run: pwsh tools/make-icons.ps1
+# The tray and the app icon at 32px and under use a simpler stack; see "Small glyphs" below.
 
 Add-Type -AssemblyName System.Drawing
 $out = Join-Path $PSScriptRoot '..\src\Brisket\Assets'
@@ -59,10 +60,78 @@ function New-Canvas([int]$Size) {
     return $bmp, $g
 }
 
+# --- Small glyphs ---------------------------------------------------------------------------------
+# The full-size artwork turns to mush below ~32px: hairline cuts blur away and fine detail merges.
+# The tray (and the app icon at 32px and under) uses a simpler glyph instead. Each one is a test of a
+# point against the shape in pixel units, so cuts stay a whole pixel wide at every size; coverage is
+# sampled 6x6 per pixel, so outer edges are still anti-aliased.
+
+function Get-Coverage([int]$n, [scriptblock]$Inside) {
+    $a = New-Object 'double[,]' $n, $n
+    $ss = 6
+    for ($y = 0; $y -lt $n; $y++) { for ($x = 0; $x -lt $n; $x++) {
+        $hit = 0
+        for ($j = 0; $j -lt $ss; $j++) { for ($i = 0; $i -lt $ss; $i++) {
+            if (& $Inside ($x + ($i + 0.5) / $ss) ($y + ($j + 0.5) / $ss) $n) { $hit++ } } }
+        $a[$x, $y] = $hit / ($ss * $ss)
+    } }
+    , $a
+}
+
+function Test-InRoundRect($px, $py, $x, $y, $w, $h, $r) {
+    if ($px -lt $x -or $py -lt $y -or $px -gt $x + $w -or $py -gt $y + $h) { return $false }
+    $cx = [Math]::Min([Math]::Max($px, $x + $r), $x + $w - $r)
+    $cy = [Math]::Min([Math]::Max($py, $y + $r), $y + $h - $r)
+    return (($px - $cx) * ($px - $cx) + ($py - $cy) * ($py - $cy)) -le $r * $r
+}
+
+# Paints a coverage map into $bmp at ($ox, $oy) in $Color; $Dim matches the full-size glyph's dimming.
+function Add-Coverage($bmp, $cov, [int]$ox, [int]$oy, [System.Drawing.Color]$Color, [bool]$Dim) {
+    $n = $cov.GetLength(0)
+    $alpha = if ($Dim) { 115 } else { $Color.A }
+    for ($y = 0; $y -lt $n; $y++) { for ($x = 0; $x -lt $n; $x++) {
+        $a = [int][Math]::Round($alpha * $cov[$x, $y]); if ($a -le 0) { continue }
+        $under = $bmp.GetPixel($ox + $x, $oy + $y)
+        if ($under.A -eq 0) { $bmp.SetPixel($ox + $x, $oy + $y, [System.Drawing.Color]::FromArgb($a, $Color.R, $Color.G, $Color.B)); continue }
+        # Over an opaque tile: blend.
+        $f = $a / 255.0
+        $bmp.SetPixel($ox + $x, $oy + $y, [System.Drawing.Color]::FromArgb($under.A,
+            [int]($Color.R * $f + $under.R * (1 - $f)), [int]($Color.G * $f + $under.G * (1 - $f)), [int]($Color.B * $f + $under.B * (1 - $f))))
+    } }
+}
+
+$script:coverageCache = @{}
+function Get-SmallCoverage([int]$n) {
+    if (-not $script:coverageCache.ContainsKey($n)) { $script:coverageCache[$n] = Get-Coverage $n ${function:Test-SmallGlyph} }
+    , $script:coverageCache[$n]
+}
+
+# Small glyph: three upright slices stacked up and to the right, each with a 1px gap around it,
+# the front one with its fat cap. Tilted slices with hairline gaps turn to noise at tray size.
+function Test-SmallGlyph($x, $y, $n) {
+    $step = [Math]::Round($n * 0.14)
+    $w = $n - 2 * $step - [Math]::Round($n * 0.12); $h = [Math]::Round($n * 0.52)
+    $x0 = [Math]::Round($n * 0.06); $y0 = $n - [Math]::Round($n * 0.08) - $h
+    $r = [Math]::Max(1.5, $n * 0.12)
+    for ($i = 0; $i -lt 3; $i++) {      # front to back
+        $rx = $x0 + $step * $i; $ry = $y0 - $step * $i
+        if (Test-InRoundRect $x $y $rx $ry $w $h $r) {
+            if ($i -eq 0) {
+                $fy = $ry + [Math]::Round($h * 0.28)
+                if ($y -ge $fy -and $y -lt $fy + 1 -and $x -gt $rx + 1 -and $x -lt $rx + $w - 1) { return $false }
+            }
+            return $true
+        }
+        if (Test-InRoundRect $x $y ($rx - 1) ($ry - 1) ($w + 2) ($h + 2) ($r + 1)) { return $false }
+    }
+    return $false
+}
+
 function New-TrayBitmap([int]$Size, [System.Drawing.Color]$Color, [bool]$Dim) {
     $bmp, $g = New-Canvas $Size
-    Draw-Slices $g 0 0 $Size $Color $Dim
-    $g.Dispose(); return $bmp
+    $g.Dispose()
+    Add-Coverage $bmp (Get-SmallCoverage $Size) 0 0 $Color $Dim
+    return $bmp
 }
 
 function New-AppBitmap([int]$Size) {
@@ -72,8 +141,15 @@ function New-AppBitmap([int]$Size) {
     $tile = New-RoundRect $inset $inset ($s - 2 * $inset) ($s - 2 * $inset) ($s * 0.115)
     $g.FillPath((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 14, 14, 14))), $tile)
     $g.DrawPath((New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 58, 58, 58)), ([float][Math]::Max(1, $s / 128))), $tile)
+    $fg = [System.Drawing.Color]::FromArgb(255, 245, 245, 245)
+    if ($Size -le 32) {
+        $g.Dispose()
+        $n = [int][Math]::Round($s * 0.7); $o = [int][Math]::Floor(($Size - $n) / 2)
+        Add-Coverage $bmp (Get-SmallCoverage $n) $o $o $fg $false
+        return $bmp
+    }
     $glyph, $gg = New-Canvas $Size
-    Draw-Slices $gg ($s * 0.15) ($s * 0.15) ($s * 0.7) ([System.Drawing.Color]::FromArgb(255, 245, 245, 245)) $false
+    Draw-Slices $gg ($s * 0.15) ($s * 0.15) ($s * 0.7) $fg $false
     $gg.Dispose()
     $g.DrawImage($glyph, 0, 0)
     $g.Dispose(); return $bmp
