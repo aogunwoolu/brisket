@@ -13,6 +13,7 @@ public partial class App : Application
     private const string InstanceMutexName = @"Local\Brisket.SingleInstance";
     private const string ShowEventName = @"Local\Brisket.Show";
     private const string SettingsEventName = @"Local\Brisket.Settings";
+    private const string QuitEventName = @"Local\Brisket.Quit";
     public const int HotkeyId = 1;
     public const int StackHotkeyId = 2;
 
@@ -57,6 +58,9 @@ public partial class App : Application
         new Thread(() => { while (_showEvent.WaitOne()) Dispatcher.BeginInvoke(OpenShelf); }) { IsBackground = true }.Start();
         var settingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, SettingsEventName);
         new Thread(() => { while (settingsEvent.WaitOne()) Dispatcher.BeginInvoke(OpenSettings); }) { IsBackground = true }.Start();
+        // Buffet sets this to restart Brisket after an update, or before removing it.
+        var quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
+        new Thread(() => { if (quitEvent.WaitOne()) Dispatcher.BeginInvoke(Quit); }) { IsBackground = true }.Start();
 
         Settings = Settings.Load();
         Store = new ClipStore();
