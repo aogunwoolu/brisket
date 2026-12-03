@@ -24,6 +24,8 @@ public sealed class PasteStack
     public int Count => _items.Count;
     public int Pasted => _next;
     public ClipItem? NextItem => _next < _items.Count ? Ordered()[_next] : null;
+    /// <summary>What is still to be pasted, next first.</summary>
+    public IReadOnlyList<ClipItem> Upcoming => Ordered().Skip(_next).ToList();
     public event Action? Changed;
 
     public PasteStack(App app) => _app = app;
