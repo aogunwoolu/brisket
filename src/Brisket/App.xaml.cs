@@ -104,7 +104,7 @@ public partial class App : Application
 #endif
 
         if (e.Args.Contains("--settings")) OpenSettings();
-        else if (!e.Args.Contains("--background")) OpenShelf();
+        else if (!StorePackage.StartedAtSignIn(e.Args)) OpenShelf();
         else ScheduleTrim();
     }
 

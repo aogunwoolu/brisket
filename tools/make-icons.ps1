@@ -179,6 +179,12 @@ foreach ($v in @(@{ Name = 'white'; Color = $white }, @{ Name = 'black'; Color =
 }
 Write-Ico (Join-Path $out 'brisket.ico') (16, 24, 32, 48, 64, 128, 256 | % { New-AppBitmap $_ })
 (New-AppBitmap 256).Save((Join-Path $PSScriptRoot '..\docs\icon.png'))
+# Logos for the Microsoft Store package (packaging/store/make-msix.ps1 puts them in the package).
+$storeAssets = Join-Path $PSScriptRoot '..\packaging\store\Assets'
+New-Item -ItemType Directory -Force $storeAssets | Out-Null
+$logos = [ordered]@{ 'StoreLogo.png' = 50; 'StoreLogo.scale-200.png' = 100; 'Square150x150Logo.png' = 150; 'Square150x150Logo.scale-200.png' = 300; 'Square44x44Logo.png' = 44; 'Square44x44Logo.scale-200.png' = 88 }
+foreach ($t in 16, 24, 32, 48, 256) { $logos["Square44x44Logo.targetsize-$t.png"] = $t; $logos["Square44x44Logo.targetsize-${t}_altform-unplated.png"] = $t }
+foreach ($l in $logos.GetEnumerator()) { (New-AppBitmap $l.Value).Save((Join-Path $storeAssets $l.Key)) }
 
 $sheet = New-Object System.Drawing.Bitmap 360, 120
 $sg = [System.Drawing.Graphics]::FromImage($sheet)

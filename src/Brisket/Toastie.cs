@@ -12,10 +12,17 @@ public static class Toastie
     /// <summary>Toastie.exe if it's installed, otherwise null. Looked up each time, so installing or removing it shows straight away.</summary>
     public static string? Path()
     {
+        // The Microsoft Store copy is started through its alias: its own path changes with every update.
+        var alias = StorePackage.Alias("Toastie.exe");
+
         // A copy that's running knows exactly where it lives.
         foreach (var p in Process.GetProcessesByName("Toastie"))
         {
-            try { if (p.MainModule?.FileName is { } running && File.Exists(running)) return running; }
+            try
+            {
+                if (p.MainModule?.FileName is { } running && File.Exists(running))
+                    return running.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) && File.Exists(alias) ? alias : running;
+            }
             catch { }
             finally { p.Dispose(); }
         }
@@ -34,7 +41,8 @@ public static class Toastie
 
         // Where Buffet installs it.
         var installed = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Toastie", "Toastie.exe");
-        return File.Exists(installed) ? installed : null;
+        if (File.Exists(installed)) return installed;
+        return File.Exists(alias) ? alias : null;
     }
 
     public static bool IsInstalled => Path() is not null;

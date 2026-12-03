@@ -149,11 +149,15 @@ public static class StartupEntry
 
     public static void Set(bool enabled)
     {
+#if STORE
+        StorePackage.SetStartupTask(enabled);
+#else
         using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
         if (key is null) return;
         if (enabled && Environment.ProcessPath is { } exe)
             key.SetValue("Brisket", $"\"{exe}\" --background");
         else
             key.DeleteValue("Brisket", throwOnMissingValue: false);
+#endif
     }
 }

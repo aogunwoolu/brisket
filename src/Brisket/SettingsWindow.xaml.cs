@@ -224,7 +224,8 @@ public partial class SettingsWindow : Window
 
     // MCP setup
 
-    private static string Exe => Environment.ProcessPath ?? "Brisket.exe";
+    // The Store copy's own path changes with every update, so assistants are given its alias instead.
+    private static string Exe => StorePackage.IsStoreBuild ? StorePackage.Alias("Brisket.exe") : Environment.ProcessPath ?? "Brisket.exe";
 
     private void CopyClaudeCode_Click(object sender, RoutedEventArgs e) =>
         CopyCommand($"claude mcp add --scope user brisket -- \"{Exe}\" --mcp", "Claude Code command copied. Run it in a terminal.");
