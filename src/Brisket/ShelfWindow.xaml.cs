@@ -307,8 +307,10 @@ public partial class ShelfWindow : Window
 
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
     {
-        // Leave drop-downs and the editor alone; everything else scrolls the cards.
-        if (!(e.OriginalSource is DependencyObject d && IsInside<ComboBox>(d)))
+        // Leave drop-downs alone; everything else scrolls the cards. An open list lives in its own popup,
+        // outside the ComboBox's visual tree, so check for an open drop-down as well as the source.
+        var dropDownOpen = AppFilter.IsDropDownOpen || DateFilter.IsDropDownOpen || DeviceFilter.IsDropDownOpen;
+        if (!dropDownOpen && !(e.OriginalSource is DependencyObject d && IsInside<ComboBox>(d)))
         {
             ScrollCards(-e.Delta);
             e.Handled = true;
