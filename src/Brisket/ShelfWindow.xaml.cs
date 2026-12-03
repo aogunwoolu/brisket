@@ -424,6 +424,7 @@ public partial class ShelfWindow : Window
                 Close2();
             });
         if (single is { IsTextual: true }) AddMenu("Edit text", "F2", StartEdit);
+        if (single is { Kind: ClipKind.Image, ImagePath: { } } && Toastie.IsInstalled) AddMenu("Edit", "F2", StartEdit);
         if (single is { Kind: ClipKind.Image, Ocr.Length: > 0 })
             AddMenu("Copy text from image", "", () =>
             {
@@ -480,11 +481,16 @@ public partial class ShelfWindow : Window
     // Editing
 
     /// <summary>
-    /// Opens the editor window for a text card. Image cards aren't editable here yet; image editing
-    /// is planned as a separate, integrated app.
+    /// Opens the editor for a card: Brisket's own for text, Toastie's for pictures (when Toastie is installed).
+    /// Saving in Toastie copies the result, so it comes back as a new card.
     /// </summary>
     private void StartEdit()
     {
+        if (Selected() is [{ Kind: ClipKind.Image, ImagePath: { } image }])
+        {
+            if (Toastie.Edit(image)) Close2();
+            return;
+        }
         if (Selected() is not [{ IsTextual: true } item]) return;
         var editor = new EditorWindow(item, _target, _targetFocus);
         editor.Show();

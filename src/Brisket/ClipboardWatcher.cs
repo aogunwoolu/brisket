@@ -92,7 +92,13 @@ public sealed class ClipboardWatcher : IDisposable
 
         try
         {
-            if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
+            // Screenshot apps (Toastie included) put the picture on the clipboard and the saved file next to it,
+            // so chat apps can take either. Keep the picture: that's what was copied.
+            if (IsPictureWithItsFile(data) && ReadImage(data) is { } picture)
+            {
+                SaveImage(item, picture);
+            }
+            else if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
             {
                 item.Kind = ClipKind.File;
                 item.Files = files;
@@ -144,6 +150,15 @@ public sealed class ClipboardWatcher : IDisposable
             }
         }
         return false;
+    }
+
+    /// <summary>True when the clipboard holds image data and, at most, the one file it came from.</summary>
+    private static bool IsPictureWithItsFile(IDataObject data)
+    {
+        if (!data.GetDataPresent("PNG") && !data.GetDataPresent(DataFormats.Bitmap)) return false;
+        if (!data.GetDataPresent(DataFormats.FileDrop)) return true;
+        return data.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files
+               && Path.GetExtension(files[0]).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp" or ".tif" or ".tiff";
     }
 
     private static BitmapSource? ReadImage(IDataObject data)
