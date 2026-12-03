@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -44,11 +45,45 @@ public partial class StackPill : Window
         Place();
     }
 
+    /// <summary>
+    /// Bottom centre of the screen, or wherever it was dragged to. It is anchored by the middle of its
+    /// bottom edge, so it grows upwards as cards arrive, and it is always kept on screen.
+    /// </summary>
     private void Place()
     {
+        var settings = _app.Settings;
         var work = SystemParameters.WorkArea;
-        Left = work.Left + (work.Width - ActualWidth) / 2;
-        Top = work.Bottom - ActualHeight - 20;
+        var x = settings.StackX ?? work.Left + work.Width / 2;
+        var bottom = settings.StackBottom ?? work.Bottom - 20;
+
+        var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+            SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        Left = Math.Clamp(x - ActualWidth / 2, screen.Left, Math.Max(screen.Left, screen.Right - ActualWidth));
+        Top = Math.Clamp(bottom - ActualHeight, screen.Top, Math.Max(screen.Top, screen.Bottom - ActualHeight));
+    }
+
+    private void Header_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        var settings = _app.Settings;
+        if (e.ClickCount == 2)
+        {
+            settings.StackX = settings.StackBottom = null;
+        }
+        else
+        {
+            DragMove();
+            settings.StackX = Left + ActualWidth / 2;
+            settings.StackBottom = Top + ActualHeight;
+        }
+        settings.Save();
+        Place();
+    }
+
+    private void Fold_Click(object sender, RoutedEventArgs e)
+    {
+        _app.Settings.StackCollapsed = !_app.Settings.StackCollapsed;
+        _app.Settings.Save();
+        Refresh();
     }
 
     private void Refresh()
@@ -58,10 +93,15 @@ public partial class StackPill : Window
 
         var keys = Shortcuts.Display(_app.Settings.StackShortcut);
         var upcoming = stack.Upcoming;
+        var collapsed = _app.Settings.StackCollapsed && upcoming.Count > 1;
+        var shown = collapsed ? 1 : Math.Min(upcoming.Count, Shown);
 
         Counter.Text = stack.Count == 0 ? ""
             : stack.Pasted == 0 ? Plural(stack.Count)
             : $"{stack.Pasted} of {stack.Count} pasted";
+
+        Fold.Content = _app.Settings.StackCollapsed ? "Expand" : "Collapse";
+        Fold.Visibility = upcoming.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
 
         Deck.Children.Clear();
         if (stack.Count == 0)
@@ -70,23 +110,101 @@ public partial class StackPill : Window
             Deck.Children.Add(EmptyCard("All pasted."));
         else
         {
-            for (var i = 0; i < Math.Min(upcoming.Count, Shown); i++)
-                Deck.Children.Add(i == 0 ? FrontCard(upcoming[0]) : BackCard(upcoming[i], i));
+            for (var i = 0; i < shown; i++)
+            {
+                var card = i == 0 ? FrontCard(upcoming[0]) : BackCard(upcoming[i], i);
+                if (!collapsed && upcoming.Count > 1) card.Cursor = Cursors.SizeNS;
+                if (_dragging && i == _dragFrom) card.SetResourceReference(Border.BorderBrushProperty, "Ink");
+                Deck.Children.Add(card);
+            }
         }
+        Deck.ToolTip = !collapsed && upcoming.Count > 1 ? "Drag a card to change the order" : null;
 
-        var hidden = upcoming.Count - Shown;
+        var hidden = upcoming.Count - shown;
         More.Text = hidden > 0 ? $"and {Plural(hidden)} more underneath" : "";
         More.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        Hint.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
         Hint.Text = stack.Count == 0
             ? $"Then paste them one at a time with Ctrl+V. {keys} or Stop ends it."
-            : $"Ctrl+V pastes the top card. {keys} or Stop ends it.";
+            : $"Ctrl+V pastes the top card. Drag cards to reorder. {keys} or Stop ends it.";
 
         if (IsLoaded) Dispatcher.BeginInvoke(Place);
     }
 
+    // Reordering. The deck holds the mouse while a card is dragged, so rebuilding the cards
+    // as the order changes doesn't drop the drag.
+
+    private int _dragFrom = -1;
+    private Point _dragStart;
+    private bool _dragging;
+
+    private void Deck_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_app.Settings.StackCollapsed || _app.Stack.Upcoming.Count < 2) return;
+        var index = CardIndexAt(e.OriginalSource as DependencyObject);
+        if (index < 0) return;
+        _dragFrom = index;
+        _dragStart = e.GetPosition(Deck);
+        Deck.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void Deck_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragFrom < 0 || !Deck.IsMouseCaptured) return;
+        var y = e.GetPosition(Deck).Y;
+        if (!_dragging)
+        {
+            if (Math.Abs(y - _dragStart.Y) < 4) return;
+            _dragging = true;
+            Refresh();
+        }
+        var to = DropIndex(y);
+        if (to == _dragFrom) return;
+        var from = _dragFrom;
+        _dragFrom = to;
+        _app.Stack.Move(from, to);
+    }
+
+    private void Deck_MouseUp(object sender, MouseButtonEventArgs e) => Deck.ReleaseMouseCapture();
+
+    private void Deck_LostCapture(object sender, MouseEventArgs e)
+    {
+        var was = _dragging;
+        _dragFrom = -1;
+        _dragging = false;
+        if (was) Refresh();
+    }
+
+    /// <summary>Which card (0 is the front one) an element belongs to, or -1.</summary>
+    private int CardIndexAt(DependencyObject? element)
+    {
+        while (element is not null && VisualTreeHelper.GetParent(element) != Deck)
+            element = VisualTreeHelper.GetParent(element);
+        return element is UIElement card ? Deck.Children.IndexOf(card) : -1;
+    }
+
+    /// <summary>
+    /// Where the dragged card belongs for a pointer at <paramref name="y"/>: the number of other cards whose
+    /// middle is above it. Dragging below the pile sends it to the very bottom, past the hidden ones.
+    /// </summary>
+    private int DropIndex(double y)
+    {
+        var count = _app.Stack.Upcoming.Count;
+        if (y > Deck.ActualHeight + 8) return count - 1;
+        var index = 0;
+        for (var i = 0; i < Deck.Children.Count; i++)
+        {
+            if (i == _dragFrom || Deck.Children[i] is not FrameworkElement card) continue;
+            var top = card.TranslatePoint(new Point(0, 0), Deck).Y;
+            if (top + card.ActualHeight / 2 < y) index++;
+        }
+        return Math.Min(index, count - 1);
+    }
+
     /// <summary>The next paste: full width, in front, with a picture or two lines of text.</summary>
-    private UIElement FrontCard(ClipItem item)
+    private Border FrontCard(ClipItem item)
     {
         var card = Card(new CornerRadius(6), new Thickness(12, 9, 12, 10));
         Panel.SetZIndex(card, Shown);
@@ -130,7 +248,7 @@ public partial class StackPill : Window
     }
 
     /// <summary>A card further down the pile: narrower, tucked under the one above, one line showing.</summary>
-    private UIElement BackCard(ClipItem item, int depth)
+    private Border BackCard(ClipItem item, int depth)
     {
         var card = Card(new CornerRadius(0, 0, 6, 6), new Thickness(10, Tuck + 4, 10, 5));
         card.Margin = new Thickness(Inset * depth, -Tuck, Inset * depth, 0);

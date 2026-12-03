@@ -21,6 +21,13 @@ public sealed class Settings
     /// <summary>Paste stack order: false pastes in the order things were copied, true pastes the last one first.</summary>
     public bool StackReverse { get; set; }
 
+    /// <summary>Where the paste stack window was dragged to: the middle of its bottom edge. Null means bottom centre of the screen.</summary>
+    public double? StackX { get; set; }
+    public double? StackBottom { get; set; }
+
+    /// <summary>Paste stack window shows only the next card.</summary>
+    public bool StackCollapsed { get; set; }
+
     /// <summary>Whether AI assistants connected over MCP may read the history and pinboards.</summary>
     public bool AllowMcp { get; set; } = true;
 

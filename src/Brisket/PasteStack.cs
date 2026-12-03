@@ -64,6 +64,23 @@ public sealed class PasteStack
         Changed?.Invoke();
     }
 
+    /// <summary>Moves an item that hasn't been pasted yet. Both positions count from the next paste (0).</summary>
+    public void Move(int from, int to)
+    {
+        var ordered = Ordered().ToList();
+        from += _next;
+        to = Math.Clamp(to + _next, _next, ordered.Count - 1);
+        if (from < _next || from >= ordered.Count || from == to) return;
+        var item = ordered[from];
+        ordered.RemoveAt(from);
+        ordered.Insert(to, item);
+        // Store it back in copy order, so later copies still land where the order setting puts them.
+        if (_app.Settings.StackReverse) ordered.Reverse();
+        _items.Clear();
+        _items.AddRange(ordered);
+        Changed?.Invoke();
+    }
+
     private List<ClipItem> Ordered() => _app.Settings.StackReverse ? Enumerable.Reverse(_items).ToList() : _items;
 
     // Ctrl+V detection
