@@ -36,10 +36,9 @@ public partial class SettingsWindow : Window
             .OrderBy(n => n)
             .ToList();
 
-        PinboardWhere.Text = _app.Pinboards.InOneDrive ? "Synced with OneDrive" : "Stored on this PC";
-        PinboardPath.Text = _app.Pinboards.LastSyncedIn is { } synced
-            ? $"{_app.Pinboards.Folder}. Last change from another PC at {synced:HH:mm}."
-            : _app.Pinboards.Folder;
+        SyncSwitch.IsChecked = _app.Pinboards.InOneDrive;
+        SyncSwitch.IsEnabled = PinboardStore.OneDriveFolder() is not null;
+        ShowPinboards();
         ShowPhone();
         VersionText.Text = $"Brisket {typeof(App).Assembly.GetName().Version?.ToString(3)}";
         RefreshSummary();
@@ -194,6 +193,29 @@ public partial class SettingsWindow : Window
         _app.Settings.ExcludedApps.RemoveAll(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
         _app.SaveSettings();
         ExcludedList.ItemsSource = _app.Settings.ExcludedApps.ToList();
+    }
+
+    private void ShowPinboards()
+    {
+        PinboardWhere.Text = _app.Pinboards.InOneDrive ? "Synced with OneDrive" : "Stored on this PC";
+        PinboardPath.Text = _app.Pinboards.LastSyncedIn is { } synced
+            ? $"{_app.Pinboards.Folder}. Last change from another PC at {synced:HH:mm}."
+            : _app.Pinboards.Folder;
+    }
+
+    private void SyncSwitch_Click(object sender, RoutedEventArgs e)
+    {
+        var sync = SyncSwitch.IsChecked == true;
+        try { _app.Pinboards.SetSync(sync); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SyncSwitch.IsChecked = !sync;
+            SyncHint.Text = $"Couldn't move your pinboards. {ex.Message}";
+            return;
+        }
+        _app.Settings.SyncPinboards = sync;
+        _app.SaveSettings();
+        ShowPinboards();
     }
 
     private void OpenPinFolder_Click(object sender, RoutedEventArgs e) =>

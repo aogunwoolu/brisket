@@ -490,7 +490,7 @@ public partial class ShelfWindow : Window
     {
         if (Selected() is [{ Kind: ClipKind.Image, ImagePath: { } image }])
         {
-            if (Toastie.Edit(image)) Close2();
+            if (System.IO.File.Exists(image) && Toastie.Edit(Vault.Export(image))) Close2();
             return;
         }
         if (Selected() is not [{ IsTextual: true } item]) return;

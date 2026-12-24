@@ -8,7 +8,7 @@ using System.Text.Json.Serialization;
 namespace Brisket;
 
 /// <summary>
-/// Pinboards live in one JSON file plus an images folder. If OneDrive is set up they're kept in
+/// Pinboards live in one JSON file plus an images folder. If OneDrive is set up and syncing is on they're kept in
 /// OneDrive\Brisket so they sync to your other PCs and are backed up; otherwise they stay local.
 ///
 /// Syncing: when two PCs change pinboards at about the same time, OneDrive keeps both versions and
@@ -30,13 +30,13 @@ public sealed class PinboardStore
         public List<string> Removed { get; set; } = new();
     }
 
-    private readonly FileSystemWatcher? _watcher;
+    private FileSystemWatcher? _watcher;
     private DateTime _lastWrite;
     private List<string> _removed = new();
 
     public static readonly string[] Colors = { "#8A8A8A", "#C0563F", "#C9933A", "#5E8F5A", "#4C7BA8", "#8A64A8" };
 
-    public string Folder { get; }
+    public string Folder { get; private set; }
     private string FilePath => Path.Combine(Folder, "pinboards.json");
     private string ImageFolder => Path.Combine(Folder, "images");
 
@@ -46,19 +46,60 @@ public sealed class PinboardStore
     /// <summary>When pinboards last arrived from another PC (null if not since Brisket started).</summary>
     public DateTime? LastSyncedIn { get; private set; }
 
-    public PinboardStore(bool watch = true)
+    /// <summary>The OneDrive folder on this PC, or null if it isn't set up.</summary>
+    public static string? OneDriveFolder()
     {
         var oneDrive = Environment.GetEnvironmentVariable("OneDrive");
 #if DEBUG
         if (Environment.GetEnvironmentVariable("BRISKET_DATA") is { Length: > 0 }) oneDrive = null;
 #endif
-        Folder = !string.IsNullOrEmpty(oneDrive) && Directory.Exists(oneDrive)
-            ? Path.Combine(oneDrive, "Brisket")
-            : Path.Combine(ClipStore.Folder, "pinboards");
+        return !string.IsNullOrEmpty(oneDrive) && Directory.Exists(oneDrive) ? oneDrive : null;
+    }
+
+    private static string FolderFor(bool sync) =>
+        sync && OneDriveFolder() is { } oneDrive ? Path.Combine(oneDrive, "Brisket") : Path.Combine(ClipStore.Folder, "pinboards");
+
+    public PinboardStore(bool sync, bool watch = true)
+    {
+        Folder = FolderFor(sync);
         Directory.CreateDirectory(ImageFolder);
         Load(mergeConflicts: watch);
-        if (!watch) return;
+        if (watch) Watch();
+    }
 
+    /// <summary>
+    /// Moves to the OneDrive folder or back, taking every pinboard along and merging with any already there.
+    /// The files in the folder it leaves stay where they are.
+    /// </summary>
+    public void SetSync(bool sync)
+    {
+        var to = FolderFor(sync);
+        if (string.Equals(to, Folder, StringComparison.OrdinalIgnoreCase)) return;
+        _watcher?.Dispose();
+        _watcher = null;
+
+        var from = Folder;
+        var mine = new FileShape { Boards = Boards, Removed = _removed };
+        Folder = to;
+        Directory.CreateDirectory(ImageFolder);
+        foreach (var item in mine.Boards.SelectMany(b => b.Items))
+        {
+            if (item.ImagePath is not { } path || !path.StartsWith(from, StringComparison.OrdinalIgnoreCase)) continue;
+            var copy = Path.Combine(to, Path.GetRelativePath(from, path));
+            if (File.Exists(path) && !File.Exists(copy)) Vault.Write(copy, Vault.Read(path), plain: InOneDrive);
+            item.ImagePath = copy;
+        }
+        Boards = new();
+        _removed = new();
+        Load(mergeConflicts: true);
+        Merge(mine);
+        LastSyncedIn = null;
+        Save();
+        Watch();
+    }
+
+    private void Watch()
+    {
         // Pick up changes (and conflict copies) that arrive from another PC through OneDrive.
         try
         {
@@ -87,7 +128,7 @@ public sealed class PinboardStore
         }
     }
 
-    public bool InOneDrive => Folder.Contains("OneDrive", StringComparison.OrdinalIgnoreCase);
+    public bool InOneDrive => OneDriveFolder() is { } oneDrive && Folder.StartsWith(oneDrive, StringComparison.OrdinalIgnoreCase);
 
     // Loading and merging
 
@@ -118,7 +159,7 @@ public sealed class PinboardStore
         if (!File.Exists(path)) return null;
         try
         {
-            var text = File.ReadAllText(path);
+            var text = Vault.ReadText(path);
             // Version 1 was just a list of boards.
             if (text.TrimStart().StartsWith('['))
                 return new FileShape { Boards = JsonSerializer.Deserialize<List<Pinboard>>(text, Json) ?? new() };
@@ -174,7 +215,8 @@ public sealed class PinboardStore
             Removed = _removed.TakeLast(2000).ToList(),
         };
         var tmp = FilePath + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(shape, Json));
+        // Plain in OneDrive, because this PC's key wouldn't open it on your others.
+        Vault.Write(tmp, JsonSerializer.SerializeToUtf8Bytes(shape, Json), plain: InOneDrive);
         File.Move(tmp, FilePath, overwrite: true);
         Changed?.Invoke();
     }
@@ -205,7 +247,7 @@ public sealed class PinboardStore
         if (source.ImagePath is { } path && File.Exists(path))
         {
             image = Path.Combine(ImageFolder, Guid.NewGuid().ToString("N") + Path.GetExtension(path));
-            File.Copy(path, image);
+            Vault.Write(image, Vault.Read(path), plain: InOneDrive);
         }
         var item = Clone(source, image);
         item.Id = 0;

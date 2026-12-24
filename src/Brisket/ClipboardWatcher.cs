@@ -195,21 +195,25 @@ public sealed class ClipboardWatcher : IDisposable
 
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(image));
-        using (var fs = File.Create(full)) encoder.Save(fs);
+        using var picture = new MemoryStream();
+        encoder.Save(picture);
+        Vault.Write(full, picture.ToArray());
 
         // A small copy for the card, so the shelf never decodes full-size screenshots.
         var scale = Math.Min(1.0, Math.Min(480.0 / image.PixelWidth, 300.0 / image.PixelHeight));
         var small = new TransformedBitmap(image, new ScaleTransform(scale, scale));
         var thumbEncoder = new PngBitmapEncoder();
         thumbEncoder.Frames.Add(BitmapFrame.Create(small));
-        using (var fs = File.Create(thumb)) thumbEncoder.Save(fs);
+        using var smallPicture = new MemoryStream();
+        thumbEncoder.Save(smallPicture);
+        Vault.Write(thumb, smallPicture.ToArray());
 
         item.Kind = ClipKind.Image;
         item.ImagePath = full;
         item.ThumbPath = thumb;
         item.ImageWidth = image.PixelWidth;
         item.ImageHeight = image.PixelHeight;
-        item.Hash = Hash("image", Convert.ToHexString(SHA1.HashData(File.ReadAllBytes(full))));
+        item.Hash = Hash("image", Convert.ToHexString(SHA1.HashData(picture.ToArray())));
     }
 
     private static string? TryString(IDataObject data, string format)

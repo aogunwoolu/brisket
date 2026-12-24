@@ -116,11 +116,11 @@ public static class McpServer
                 return store.Get(id) is { } item ? Json(Summary(item, full: true)) : Text($"There's no item with id {id}.", isError: true);
             }
             case "list_pinboards":
-                return Json(new PinboardStore(watch: false).Boards.Select(b => new { b.Name, items = b.Items.Count }));
+                return Json(new PinboardStore(Settings.Load().SyncPinboards, watch: false).Boards.Select(b => new { b.Name, items = b.Items.Count }));
             case "get_pinboard":
             {
                 var wanted = args["name"]?.GetValue<string>() ?? "";
-                var board = new PinboardStore(watch: false).Boards.FirstOrDefault(b => string.Equals(b.Name, wanted, StringComparison.OrdinalIgnoreCase));
+                var board = new PinboardStore(Settings.Load().SyncPinboards, watch: false).Boards.FirstOrDefault(b => string.Equals(b.Name, wanted, StringComparison.OrdinalIgnoreCase));
                 return board is null
                     ? Text($"There's no pinboard called \"{wanted}\".", isError: true)
                     : Json(new { board.Name, items = board.Items.Select(i => Summary(i, full: true)) });
@@ -129,6 +129,10 @@ public static class McpServer
                 return Text($"Unknown tool '{name}'.", isError: true);
         }
     }
+
+    /// <summary>Where the assistant can open a picture. An encrypted one is only unlocked when it asks for that item.</summary>
+    private static string? ImageFile(ClipItem i, bool full) =>
+        i.ImagePath is not { } path || !File.Exists(path) ? null : !Vault.On ? path : full ? Vault.Export(path) : null;
 
     private static object Summary(ClipItem i, bool full = false)
     {
@@ -144,7 +148,7 @@ public static class McpServer
             kind = i.Kind.ToString().ToLowerInvariant(),
             text,
             files = i.Kind == ClipKind.File ? i.Files : null,
-            image = i.Kind == ClipKind.Image ? new { path = i.ImagePath, width = i.ImageWidth, height = i.ImageHeight } : null,
+            image = i.Kind == ClipKind.Image ? new { path = ImageFile(i, full), width = i.ImageWidth, height = i.ImageHeight } : null,
             app = i.AppName,
             device = i.Device,
             copied = i.Used.ToString("yyyy-MM-dd HH:mm"),

@@ -1,10 +1,10 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using WinImaging = Windows.Graphics.Imaging;
 using WinOcr = Windows.Media.Ocr;
-using WinStorage = Windows.Storage;
 
 namespace Brisket;
 
@@ -36,8 +36,7 @@ public static class Ocr
         try
         {
             if (Engine() is not { } engine) return "";
-            var file = await WinStorage.StorageFile.GetFileFromPathAsync(path);
-            using var stream = await file.OpenAsync(WinStorage.FileAccessMode.Read);
+            using var stream = new MemoryStream(Vault.Read(path)).AsRandomAccessStream();
             var decoder = await WinImaging.BitmapDecoder.CreateAsync(stream);
 
             // Very large screenshots are scaled down to what the OCR engine accepts.

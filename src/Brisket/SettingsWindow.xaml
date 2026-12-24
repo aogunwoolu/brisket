@@ -1,6 +1,7 @@
 <Window x:Class="Brisket.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Brisket"
         Title="Brisket settings" Width="500" Height="760" MinWidth="440" MinHeight="420"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Paper}">
 
@@ -39,7 +40,7 @@
                             <TextBlock Style="{StaticResource RowTitle}" Text="Record clipboard" />
                             <TextBlock Style="{StaticResource RowHint}" Text="Turn off to pause. Nothing is recorded while it's off." />
                         </StackPanel>
-                        <CheckBox x:Name="RecordSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                        <local:SwitchBox x:Name="RecordSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                   AutomationProperties.Name="Record clipboard" Click="RecordSwitch_Click" />
                     </Grid>
                     <Rectangle Style="{StaticResource Divider}" />
@@ -109,7 +110,7 @@
                     <Grid Margin="16,12,14,12">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource RowTitle}" Text="Start with Windows" />
-                        <CheckBox x:Name="StartupSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                        <local:SwitchBox x:Name="StartupSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                   AutomationProperties.Name="Start with Windows" Click="StartupSwitch_Click" />
                     </Grid>
                 </StackPanel>
@@ -144,6 +145,17 @@
 
             <TextBlock Style="{StaticResource SectionLabel}" Text="Pinboards" />
             <Border Style="{StaticResource Group}">
+                <StackPanel>
+                <Grid Margin="16,12,14,12">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Sync through OneDrive" />
+                        <TextBlock x:Name="SyncHint" Style="{StaticResource RowHint}" Text="Keeps pinboards in your own OneDrive folder, so they reach your other PCs. Your history is never synced. Turning this off leaves the copy in OneDrive for you to delete." />
+                    </StackPanel>
+                    <local:SwitchBox x:Name="SyncSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                              AutomationProperties.Name="Sync pinboards through OneDrive" Click="SyncSwitch_Click" />
+                </Grid>
+                <Rectangle Style="{StaticResource Divider}" />
                 <Grid Margin="16,12,14,12">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <StackPanel Margin="0,0,16,0">
@@ -152,6 +164,7 @@
                     </StackPanel>
                     <Button Grid.Column="1" Style="{StaticResource Quiet}" Content="Open folder" VerticalAlignment="Center" Click="OpenPinFolder_Click" />
                 </Grid>
+                </StackPanel>
             </Border>
 
             <TextBlock Style="{StaticResource SectionLabel}" Text="Phone" />
@@ -189,9 +202,9 @@
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Style="{StaticResource RowTitle}" Text="Let AI assistants read Brisket" />
                             <TextBlock Style="{StaticResource RowHint}"
-                                       Text="Claude, Cursor, Codex and other MCP clients you set up can search your history and pinboards. They can't change anything." />
+                                       Text="Claude, Cursor, Codex and other MCP clients you set up can search your history and pinboards. They can't change anything. Whatever they read goes to the company that runs the assistant." />
                         </StackPanel>
-                        <CheckBox x:Name="McpSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                        <local:SwitchBox x:Name="McpSwitch" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                   AutomationProperties.Name="Let AI assistants read Brisket" Click="McpSwitch_Click" />
                     </Grid>
                     <Rectangle Style="{StaticResource Divider}" />

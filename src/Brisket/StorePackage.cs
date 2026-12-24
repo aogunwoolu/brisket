@@ -4,6 +4,7 @@ using System.Linq;
 #if STORE
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
+using Windows.Storage;
 #endif
 
 namespace Brisket;
@@ -50,6 +51,31 @@ public static class StorePackage
         }
     }
 #endif
+
+    /// <summary>
+    /// Where the app keeps its files. The Store build uses the package's own data folder
+    /// (%LocalAppData%\Packages\...\LocalState): real files other apps can open, with no special permission, that
+    /// Windows removes when the app is uninstalled. Otherwise it's <paramref name="unpackaged"/>.
+    /// </summary>
+    public static string DataFolder(string unpackaged)
+    {
+#if STORE
+        try { return ApplicationData.Current.LocalFolder.Path; } catch { } // not running from the package
+#endif
+        return unpackaged;
+    }
+
+    /// <summary>The package's own temporary folder in the Store build, otherwise one in %Temp%.</summary>
+    public static string TempFolder
+    {
+        get
+        {
+#if STORE
+            try { return ApplicationData.Current.TemporaryFolder.Path; } catch { } // not running from the package
+#endif
+            return Path.Combine(Path.GetTempPath(), "Brisket");
+        }
+    }
 
     /// <summary>The package's execution alias for an exe, a path that stays the same across Store updates.</summary>
     public static string Alias(string exeName) =>

@@ -10,7 +10,12 @@ namespace Brisket;
 
 public sealed class Settings
 {
-    public bool Recording { get; set; } = true;
+    // The Store build starts with these off and asks on first run (WelcomeWindow), as the Store's privacy rules want.
+    public bool Recording { get; set; } = !StorePackage.IsStoreBuild;
+    public bool WelcomeDone { get; set; }
+
+    /// <summary>Keep pinboards in the OneDrive folder, if there is one, so they sync between PCs.</summary>
+    public bool SyncPinboards { get; set; } = !StorePackage.IsStoreBuild;
 
     /// <summary>How long to keep history, in days. 0 keeps it forever.</summary>
     public int KeepDays { get; set; } = 30;
@@ -29,9 +34,9 @@ public sealed class Settings
     public bool StackCollapsed { get; set; }
 
     /// <summary>Whether AI assistants connected over MCP may read the history and pinboards.</summary>
-    public bool AllowMcp { get; set; } = true;
+    public bool AllowMcp { get; set; } = !StorePackage.IsStoreBuild;
 
-    public bool StartWithWindows { get; set; } = true;
+    public bool StartWithWindows { get; set; } = !StorePackage.IsStoreBuild;
 
     /// <summary>Program file names (without .exe) whose copies are never recorded.</summary>
     public List<string> ExcludedApps { get; set; } = new()
@@ -43,7 +48,7 @@ public sealed class Settings
 #if DEBUG
         Environment.GetEnvironmentVariable("BRISKET_DATA") is { Length: > 0 } demo ? Path.Combine(demo, "roaming") :
 #endif
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Brisket");
+        StorePackage.DataFolder(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Brisket"));
     private static string FilePath => Path.Combine(Folder, "settings.json");
 
     public static Settings Load()

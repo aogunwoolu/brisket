@@ -64,7 +64,7 @@ public partial class App : Application
 
         Settings = Settings.Load();
         Store = new ClipStore();
-        Pinboards = new PinboardStore();
+        Pinboards = new PinboardStore(Settings.SyncPinboards);
         Watcher = new ClipboardWatcher(Settings, Store);
         Watcher.HotkeyPressed += id => { if (id == HotkeyId) ToggleShelf(); else if (id == StackHotkeyId) ToggleStack(); };
         Stack = new PasteStack(this);
@@ -103,7 +103,8 @@ public partial class App : Application
         }
 #endif
 
-        if (e.Args.Contains("--settings")) OpenSettings();
+        if (StorePackage.IsStoreBuild && !Settings.WelcomeDone) new WelcomeWindow().Show();
+        else if (e.Args.Contains("--settings")) OpenSettings();
         else if (!StorePackage.StartedAtSignIn(e.Args)) OpenShelf();
         else ScheduleTrim();
     }
@@ -216,6 +217,7 @@ public partial class App : Application
 
     private void Prune()
     {
+        Vault.CleanExports(TimeSpan.FromDays(1));
         if (Settings.KeepDays > 0) Store.Prune(DateTime.Now.AddDays(-Settings.KeepDays));
     }
 

@@ -23,15 +23,16 @@ public static class Paster
             switch (item.Kind)
             {
                 case ClipKind.Image when item.ImagePath is { } path && File.Exists(path):
+                    var png = Vault.Read(path);
                     var bmp = new BitmapImage();
                     bmp.BeginInit();
                     bmp.CacheOption = BitmapCacheOption.OnLoad;
-                    bmp.UriSource = new Uri(path);
+                    bmp.StreamSource = new MemoryStream(png);
                     bmp.EndInit();
                     bmp.Freeze();
                     data.SetImage(bmp);
-                    data.SetData("PNG", new MemoryStream(File.ReadAllBytes(path)));
-                    var files = new StringCollection { path };
+                    data.SetData("PNG", new MemoryStream(png));
+                    var files = new StringCollection { Vault.Export(path) };
                     data.SetFileDropList(files);
                     return data;
 

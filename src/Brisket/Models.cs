@@ -95,11 +95,12 @@ public sealed class ClipItem
         if (path is null || !File.Exists(path)) return null;
         try
         {
+            using var data = new MemoryStream(Vault.Read(path));
             var bmp = new BitmapImage();
             bmp.BeginInit();
             bmp.CacheOption = BitmapCacheOption.OnLoad;
             bmp.DecodePixelHeight = 200;
-            bmp.UriSource = new Uri(path);
+            bmp.StreamSource = data;
             bmp.EndInit();
             bmp.Freeze();
             return bmp;

@@ -24,7 +24,7 @@ public sealed class ClipStore : IDisposable
         // Development aid: BRISKET_DATA points Brisket at a separate folder (used for demo screenshots).
         Environment.GetEnvironmentVariable("BRISKET_DATA") is { Length: > 0 } demo ? Path.Combine(demo, "local") :
 #endif
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Brisket");
+        StorePackage.DataFolder(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Brisket"));
     public static string ImageFolder => Path.Combine(Folder, "images");
 
     /// <param name="readOnly">Open without the ability to change anything (used by the MCP server).</param>
@@ -33,14 +33,19 @@ public sealed class ClipStore : IDisposable
         var path = Path.Combine(Folder, "brisket.db");
         if (readOnly)
         {
-            _db = new SqliteConnection($"Data Source={path};Mode=ReadOnly");
-            _db.Open();
+            _db = Open(path, SqliteOpenMode.ReadOnly);
             return;
         }
 
         Directory.CreateDirectory(ImageFolder);
-        _db = new SqliteConnection($"Data Source={path}");
-        _db.Open();
+        try { _db = Open(path, SqliteOpenMode.ReadWriteCreate); }
+        catch (SqliteException ex) when (Vault.On && ex.SqliteErrorCode == 26)
+        {
+            // The key no longer fits (see Vault), so the old history can't be read by anyone. Start a new one.
+            SqliteConnection.ClearAllPools();
+            foreach (var old in Directory.GetFiles(Folder, "brisket.db*").Concat(Directory.GetFiles(ImageFolder))) File.Delete(old);
+            _db = Open(path, SqliteOpenMode.ReadWriteCreate);
+        }
         Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
         Exec("""
             CREATE TABLE IF NOT EXISTS items (
@@ -67,6 +72,22 @@ public sealed class ClipStore : IDisposable
                 INSERT INTO items_fts(rowid, text, ocr, app_name) VALUES (new.id, new.text, new.ocr, new.app_name);
             END;
             """);
+    }
+
+    private static SqliteConnection Open(string path, SqliteOpenMode mode)
+    {
+        var s = new SqliteConnectionStringBuilder { DataSource = path, Mode = mode };
+        if (Vault.DatabasePassword is { } password) s.Password = password;
+        var db = new SqliteConnection(s.ToString());
+        try
+        {
+            db.Open();
+            using var check = db.CreateCommand(); // a wrong key only shows on the first read
+            check.CommandText = "SELECT COUNT(*) FROM sqlite_master";
+            check.ExecuteScalar();
+            return db;
+        }
+        catch { db.Dispose(); throw; }
     }
 
     /// <summary>Adds an item, or if the same content was copied before, moves that one to the front.</summary>
@@ -217,7 +238,11 @@ public sealed class ClipStore : IDisposable
         return old.Count;
     }
 
-    public void Clear() => Prune(DateTime.MaxValue);
+    public void Clear()
+    {
+        Prune(DateTime.MaxValue);
+        Vault.CleanExports(TimeSpan.Zero);
+    }
 
     /// <summary>Images that haven't been through OCR yet, newest first.</summary>
     public List<ClipItem> ImagesWithoutOcr(int limit)
