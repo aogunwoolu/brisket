@@ -42,7 +42,7 @@ Brisket records nothing until you agree on first run. It has no account and no a
 
 **Search terms:** clipboard, clipboard manager, clipboard history, paste, copy, snippets, pinboard
 
-**Screenshots:** `3-brisket.png` from the Discord post (2160x1440), plus a capture of the shelf.
+**Screenshots:** `screenshots/`, in order (3840x2160). Real windows with made-up content.
 
 ## Notes for certification
 
