@@ -48,12 +48,13 @@ public sealed class KimchiLink : IDisposable
 
     private async Task Listen(string pipeName, Func<string, string> answer)
     {
-        var logged = false;
+        var wait = 20;
         while (!_stop.IsCancellationRequested)
         {
             try
             {
                 using var pipe = Open(pipeName);
+                wait = 20;
                 await pipe.WaitForConnectionAsync(_stop.Token);
                 // Somebody who connects and says nothing would keep everyone else out.
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
@@ -67,9 +68,10 @@ public sealed class KimchiLink : IDisposable
             {
                 if (_stop.IsCancellationRequested) return;
                 if (ex is OperationCanceledException or IOException && ex is not UnauthorizedAccessException && !IsTaken(ex)) continue; // the other end gave up
-                if (!logged) App.Log(ex);
-                logged = true;
-                try { await Task.Delay(10_000, _stop.Token); } catch { return; }
+                // The name stays taken until the last caller has let go too, which is usually a moment. If it lasts, something else has it.
+                if (wait is > 2000 and < 5000) App.Log(ex);
+                try { await Task.Delay(wait, _stop.Token); } catch { return; }
+                wait = Math.Min(wait * 2, 10_000);
             }
         }
     }

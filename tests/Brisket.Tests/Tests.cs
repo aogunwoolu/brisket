@@ -251,6 +251,23 @@ public class KimchiLinkTests
     }
 
     [Fact]
+    public async Task Answers_the_next_caller_while_the_last_one_is_still_letting_go()
+    {
+        var name = "Brisket.Kimchi.UnitTest" + Guid.NewGuid().ToString("N");
+        using var link = new KimchiLink(name, r => "got " + r.Length);
+        for (var i = 0; i < 40; i++)
+        {
+            using var slow = new NamedPipeClientStream(".", KimchiLink.PipeName(name), PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+            slow.Connect(1500);
+            slow.Write("hello\n"u8);
+            Assert.Equal("got 5", new StreamReader(slow).ReadLine());
+            _ = Task.Delay(i * 5).ContinueWith(_ => slow.Dispose());
+            Assert.Equal("got 2", await Ask(name, "hi", 1500)); // what Kimchi waits
+            await Task.Delay(i % 3 * 10);
+        }
+    }
+
+    [Fact]
     public async Task Only_this_account_on_this_pc_may_connect()
     {
         var name = "Brisket.Kimchi.UnitTest" + Guid.NewGuid().ToString("N");
