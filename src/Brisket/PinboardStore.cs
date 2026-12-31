@@ -34,6 +34,9 @@ public sealed class PinboardStore
     private DateTime _lastWrite;
     private List<string> _removed = new();
 
+    /// <summary>The file is there but couldn't be read (half-synced, locked or damaged), so what's in memory isn't all of it.</summary>
+    private bool _unread;
+
     public static readonly string[] Colors = { "#8A8A8A", "#C0563F", "#C9933A", "#5E8F5A", "#4C7BA8", "#8A64A8" };
 
     public string Folder { get; private set; }
@@ -136,9 +139,14 @@ public sealed class PinboardStore
     {
         if (Read(FilePath) is { } main)
         {
+            // If this file couldn't be read before, pins made meanwhile are only in memory: keep both.
+            var meanwhile = _unread ? new FileShape { Boards = Boards, Removed = _removed } : null;
             Boards = main.Boards;
             _removed = main.Removed;
+            _unread = false;
+            if (meanwhile is not null) Merge(meanwhile);
         }
+        else _unread = File.Exists(FilePath);
 
         if (!mergeConflicts) { FixPaths(); return; }
 
@@ -203,6 +211,16 @@ public sealed class PinboardStore
 
     public void Save()
     {
+        // Never write over pinboards that haven't been read: try once more, and if that fails keep them beside the new file.
+        if (_unread)
+        {
+            Load(mergeConflicts: false);
+            if (_unread)
+            {
+                try { File.Copy(FilePath, Path.Combine(Folder, $"unread-pinboards-{DateTime.Now:yyyyMMdd-HHmmss}.json")); } catch { return; }
+                _unread = false;
+            }
+        }
         _lastWrite = DateTime.Now;
         // Image paths are stored relative to the folder so they work on every PC.
         var shape = new FileShape
@@ -278,6 +296,6 @@ public sealed class PinboardStore
         PinId = i.PinId, Kind = i.Kind, Text = i.Text, Rtf = i.Rtf, Html = i.Html, Files = i.Files,
         ImagePath = imagePath, ImageWidth = i.ImageWidth, ImageHeight = i.ImageHeight,
         AppName = i.AppName, AppPath = i.AppPath, Device = i.Device, Created = i.Created, Used = i.Used,
-        Ocr = i.Ocr, Hash = i.Hash,
+        Ocr = i.Ocr, Hash = i.Hash, Secret = i.Secret,
     };
 }

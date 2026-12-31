@@ -102,18 +102,18 @@ public static class McpServer
             {
                 var query = args["query"]?.GetValue<string>() ?? "";
                 using var store = new ClipStore(readOnly: true);
-                return Json(store.Query(new ClipQuery(query, Kind(), Limit: Limit(20))).Select(i => Summary(i)));
+                return Json(store.Query(new ClipQuery(query, Kind(), Limit: Limit(20), NoSecrets: true)).Select(i => Summary(i)));
             }
             case "recent_clipboard":
             {
                 using var store = new ClipStore(readOnly: true);
-                return Json(store.Query(new ClipQuery(Kind: Kind(), Limit: Limit(10))).Select(i => Summary(i)));
+                return Json(store.Query(new ClipQuery(Kind: Kind(), Limit: Limit(10), NoSecrets: true)).Select(i => Summary(i)));
             }
             case "get_clip":
             {
                 var id = args["id"]?.GetValue<long>() ?? 0;
                 using var store = new ClipStore(readOnly: true);
-                return store.Get(id) is { } item ? Json(Summary(item, full: true)) : Text($"There's no item with id {id}.", isError: true);
+                return store.Get(id) is { Secret: false } item ? Json(Summary(item, full: true)) : Text($"There's no item with id {id}.", isError: true);
             }
             case "list_pinboards":
                 return Json(new PinboardStore(Settings.Load().SyncPinboards, watch: false).Boards.Select(b => new { b.Name, items = b.Items.Count }));
@@ -123,7 +123,7 @@ public static class McpServer
                 var board = new PinboardStore(Settings.Load().SyncPinboards, watch: false).Boards.FirstOrDefault(b => string.Equals(b.Name, wanted, StringComparison.OrdinalIgnoreCase));
                 return board is null
                     ? Text($"There's no pinboard called \"{wanted}\".", isError: true)
-                    : Json(new { board.Name, items = board.Items.Select(i => Summary(i, full: true)) });
+                    : Json(new { board.Name, items = board.Items.Where(i => !i.Secret && !Classifier.IsSecret(i.Text)).Select(i => Summary(i, full: true)) });
             }
             default:
                 return Text($"Unknown tool '{name}'.", isError: true);

@@ -31,6 +31,8 @@ public sealed class ClipItem
     public DateTime Used { get; set; }
     public string? Ocr { get; set; }
     public string Hash { get; set; } = "";
+    /// <summary>Looks like a key, token or card number: masked on its card, never shown to AI assistants, and soon forgotten.</summary>
+    public bool Secret { get; set; }
 
     // Set by the shelf: 1-9 for the first nine cards (Ctrl+number quick paste), otherwise 0.
     [JsonIgnore] public int QuickIndex { get; set; }
@@ -42,6 +44,7 @@ public sealed class ClipItem
 
     [JsonIgnore] public string KindLabel => Kind switch
     {
+        _ when Secret => "Secret",
         ClipKind.Text => HasFormatting ? "Rich text" : "Text",
         ClipKind.Link => "Link",
         ClipKind.Image => "Image",
@@ -55,8 +58,25 @@ public sealed class ClipItem
     {
         ClipKind.Image => string.IsNullOrEmpty(Ocr) ? $"{ImageWidth} × {ImageHeight}" : $"{ImageWidth} × {ImageHeight}, has text",
         ClipKind.File => "",
+        _ when Secret => PinId is null && Id > 0 ? SecretTimeLeft() : "hidden",
         _ => Text.Length == 1 ? "1 character" : $"{Text.Length:N0} characters",
     };
+
+    /// <summary>"sk-l••••••••9fQ2": enough to recognise, not enough to use.</summary>
+    public static string Mask(string text)
+    {
+        var t = text.Trim();
+        if (t.StartsWith("-----BEGIN", StringComparison.Ordinal)) return "Private key\n••••••••••••";
+        return t.Length < 12 ? "••••••••" : t[..4] + "••••••••" + t[^4..];
+    }
+
+    private string SecretTimeLeft()
+    {
+        var minutes = App.Current?.Settings.ForgetSecretsAfter ?? 0;
+        if (minutes <= 0) return "hidden";
+        var left = (int)Math.Ceiling((Used.AddMinutes(minutes) - DateTime.Now).TotalMinutes);
+        return left <= 1 ? "forgotten in a minute" : $"forgotten in {left} min";
+    }
 
     [JsonIgnore] public string QuickLabel => QuickIndex > 0 ? $"Ctrl {QuickIndex}" : "";
 
@@ -74,7 +94,7 @@ public sealed class ClipItem
         }
     }
 
-    [JsonIgnore] public string Preview => Text.Length > 1200 ? Text[..1200] : Text;
+    [JsonIgnore] public string Preview => Secret ? Mask(Text) : Text.Length > 1200 ? Text[..1200] : Text;
 
     [JsonIgnore] public string LinkHost => Uri.TryCreate(Text.Trim(), UriKind.Absolute, out var u) ? u.Host.Replace("www.", "") : Text;
 

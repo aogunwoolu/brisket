@@ -44,6 +44,7 @@ public static class Paster
                     return data;
             }
 
+            if (item.Kind == ClipKind.Image) throw new FileNotFoundException("The picture for this card is missing.");
             data.SetText(item.Text, TextDataFormat.UnicodeText);
             if (!plain)
             {
@@ -67,14 +68,19 @@ public static class Paster
     }
 
     /// <summary>Places items on the clipboard without pasting.</summary>
-    public static void Copy(IReadOnlyList<ClipItem> items, bool plain, ClipboardWatcher watcher)
+    /// <returns>False if nothing reached the clipboard, so the caller doesn't paste whatever was there before.</returns>
+    public static bool Copy(IReadOnlyList<ClipItem> items, bool plain, ClipboardWatcher watcher)
     {
-        var data = Build(items, plain);
+        DataObject data;
+        try { data = Build(items, plain); }
+        catch (Exception ex) { App.Log(ex); return false; } // its picture is gone or can't be read
+        var done = false;
         for (var attempt = 0; attempt < 5; attempt++)
         {
             try
             {
                 Clipboard.SetDataObject(data, true);
+                done = true;
                 break;
             }
             catch (COMException)
@@ -82,7 +88,8 @@ public static class Paster
                 System.Threading.Thread.Sleep(40);
             }
         }
-        watcher.IgnoreCurrent();
+        if (done) watcher.IgnoreCurrent();
+        return done;
     }
 
     /// <summary>Waits (briefly) until the target window is in front, then presses Ctrl+V.</summary>

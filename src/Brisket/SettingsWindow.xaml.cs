@@ -25,6 +25,7 @@ public partial class SettingsWindow : Window
         StartupSwitch.IsChecked = s.StartWithWindows;
         McpSwitch.IsChecked = s.AllowMcp;
         KeepBox.SelectedItem = KeepBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => int.Parse((string)i.Tag) == s.KeepDays) ?? KeepBox.Items[2];
+        SecretsBox.SelectedItem = SecretsBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => int.Parse((string)i.Tag) == s.ForgetSecretsAfter) ?? SecretsBox.Items[1];
         StackOrderBox.SelectedIndex = s.StackReverse ? 1 : 0;
         ShowShortcuts();
 
@@ -150,6 +151,13 @@ public partial class SettingsWindow : Window
     {
         if (_loading) return;
         _app.Settings.StackReverse = StackOrderBox.SelectedIndex == 1;
+        _app.SaveSettings();
+    }
+
+    private void SecretsBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || SecretsBox.SelectedItem is not ComboBoxItem item) return;
+        _app.Settings.ForgetSecretsAfter = int.Parse((string)item.Tag);
         _app.SaveSettings();
     }
 

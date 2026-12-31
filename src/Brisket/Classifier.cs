@@ -19,6 +19,36 @@ public static class Classifier
         @"(^\s*(import|from|using|package|#include|def|class|function|fn|func|const|let|var|public|private|return|if|for|while|SELECT|INSERT|UPDATE)\b)|[{};]\s*$|=>|::|\)\s*\{",
         RegexOptions.Multiline | RegexOptions.Compiled);
 
+    // Only shapes that are almost never anything else, so ordinary copies aren't hidden or forgotten by mistake.
+    private static readonly Regex Secret = new(
+        @"^(sk-[\w-]{20,}|(sk|rk)_(live|test)_\w{16,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|glpat-[\w-]{20,}|xox[abeprs]-[\w-]{10,}|(AKIA|ASIA)[0-9A-Z]{16}|AIza[\w-]{35}|npm_\w{36}|eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,})$",
+        RegexOptions.Compiled);
+
+    /// <summary>True for API keys, access tokens, private keys and payment card numbers.</summary>
+    public static bool IsSecret(string text)
+    {
+        if (text.Length is < 13 or > 20000) return false;
+        var t = text.Trim();
+        if (t.StartsWith("-----BEGIN ", StringComparison.Ordinal) && t.Contains("PRIVATE KEY-----", StringComparison.Ordinal)) return true;
+        return t.Length < 4000 && Secret.IsMatch(t) || IsCard(t);
+    }
+
+    private static bool IsCard(string t)
+    {
+        if (t.Length > 23 || !Regex.IsMatch(t, @"^\d[\d -]+\d$")) return false;
+        var d = t.Where(char.IsDigit).Select(c => c - '0').ToArray();
+        // Visa, Mastercard, Amex and Discover lengths and first digits, then the check digit.
+        if (!(d.Length == 16 && d[0] is 2 or 4 or 5 or 6) && !(d.Length == 15 && d[0] == 3)) return false;
+        var sum = 0;
+        for (var i = 0; i < d.Length; i++)
+        {
+            var n = d[d.Length - 1 - i];
+            if (i % 2 == 1) { n *= 2; if (n > 9) n -= 9; }
+            sum += n;
+        }
+        return sum % 10 == 0;
+    }
+
     public static ClipKind ForText(string text, string? appPath)
     {
         var t = text.Trim();

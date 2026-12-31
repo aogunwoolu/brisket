@@ -108,10 +108,12 @@ public sealed class PasteStack
             var info = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
             var ours = info.dwExtraInfo == Native.OwnKeystroke; // Brisket's own Ctrl+V from the shelf
             var ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-            if (!ours && ctrl && info.vkCode == VK_V && NextItem is { } item)
+            // Ctrl+Shift+V or Ctrl+Alt+V can be the shortcut that opens the shelf; that mustn't use up a card.
+            var opensShelf = info.vkCode == VK_V && IsShelfShortcut();
+            if (!ours && ctrl && info.vkCode == VK_V && !opensShelf && NextItem is { } item)
             {
                 // Put the next item on the clipboard now; the paste that follows reads it.
-                Paster.Copy(new[] { item }, plain: false, _app.Watcher);
+                if (!Paster.Copy(new[] { item }, plain: false, _app.Watcher)) return CallNextHookEx(_hook, code, wParam, lParam);
                 _next++;
                 Changed?.Invoke();
                 if (_next >= _items.Count)
@@ -124,6 +126,18 @@ public sealed class PasteStack
             }
         }
         return CallNextHookEx(_hook, code, wParam, lParam);
+    }
+
+    private bool IsShelfShortcut()
+    {
+        if (!Shortcuts.TryParse(_app.Settings.Shortcut, out var mods, out var key) || key != VK_V) return false;
+        bool Down(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
+        uint now = 0;
+        if (Down(VK_CONTROL)) now |= Native.MOD_CONTROL;
+        if (Down(0x10)) now |= Native.MOD_SHIFT;
+        if (Down(0x12)) now |= Native.MOD_ALT;
+        if (Down(0x5B) || Down(0x5C)) now |= Native.MOD_WIN;
+        return now == mods;
     }
 
     private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);

@@ -310,7 +310,7 @@ public partial class ShelfWindow : Window
     private async System.Threading.Tasks.Task Paste(IReadOnlyList<ClipItem> items, bool plain)
     {
         if (items.Count == 0) return;
-        Paster.Copy(items, plain, _app.Watcher);
+        if (!Paster.Copy(items, plain, _app.Watcher)) { Status.Text = "Couldn't copy that. Another app may be using the clipboard. Try again."; return; }
 
         // Hand focus back while the shelf is still in front (Windows only allows the foreground app to do
         // this), then hide, wait until the other app really has focus, and press Ctrl+V there.

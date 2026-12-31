@@ -38,6 +38,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // One bad copy or a locked file shouldn't close Brisket: note it and carry on.
+        DispatcherUnhandledException += (_, args) => { Log(args.Exception); args.Handled = true; };
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, args) => { Log(args.Exception); args.SetObserved(); };
 
         // "Brisket.exe --mcp" is started by AI assistants: no window, no tray, just the read-only MCP server.
         if (e.Args.Contains("--mcp"))
@@ -86,6 +89,11 @@ public partial class App : Application
         var daily = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromHours(6) };
         daily.Tick += (_, _) => Prune();
         daily.Start();
+        var secrets = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(1) };
+        secrets.Tick += (_, _) => ForgetSecrets();
+        secrets.Start();
+        ForgetSecrets();
+        Store.DeleteOrphanedImages();
 
         // The shelf window is built once, up front, so the shortcut opens it instantly.
         _shelf = new ShelfWindow();
@@ -162,6 +170,7 @@ public partial class App : Application
     {
         if (item.ImagePath is null) return;
         var text = await Ocr.ReadAsync(item.ImagePath);
+        if (IsQuitting) return;
         Store.SetOcr(item.Id, text);
         item.Ocr = text;
     }
@@ -213,6 +222,24 @@ public partial class App : Application
         Prune();
         UpdateTray();
         SettingsChanged?.Invoke();
+    }
+
+    private void ForgetSecrets()
+    {
+        if (Settings.ForgetSecretsAfter > 0) Store.ForgetSecrets(DateTime.Now.AddMinutes(-Settings.ForgetSecretsAfter));
+    }
+
+    /// <summary>Errors go to brisket.log beside the settings. Never what was copied, only what went wrong.</summary>
+    public static void Log(Exception ex)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(Settings.Folder);
+            var path = System.IO.Path.Combine(Settings.Folder, "brisket.log");
+            if (System.IO.File.Exists(path) && new System.IO.FileInfo(path).Length > 512 * 1024) System.IO.File.Move(path, path + ".old", overwrite: true);
+            System.IO.File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {ex}\n\n");
+        }
+        catch { }
     }
 
     private void Prune()

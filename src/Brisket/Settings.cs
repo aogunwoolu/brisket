@@ -20,6 +20,9 @@ public sealed class Settings
     /// <summary>How long to keep history, in days. 0 keeps it forever.</summary>
     public int KeepDays { get; set; } = 30;
 
+    /// <summary>Copied keys, tokens and card numbers are deleted after this many minutes. 0 treats them like anything else.</summary>
+    public int ForgetSecretsAfter { get; set; } = 60;
+
     public string Shortcut { get; set; } = "Ctrl+Shift+V";
     public string StackShortcut { get; set; } = "Ctrl+Alt+C";
 
@@ -68,7 +71,10 @@ public sealed class Settings
     public void Save()
     {
         Directory.CreateDirectory(Folder);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        // Written whole, then swapped in, so a crash halfway can't lose the list of apps never to record.
+        var tmp = FilePath + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(tmp, FilePath, overwrite: true);
     }
 }
 

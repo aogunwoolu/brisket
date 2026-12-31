@@ -25,6 +25,7 @@ public sealed class ClipboardWatcher : IDisposable
     private readonly ClipStore _store;
     private readonly DispatcherTimer _settle;
     private uint _ignoreSequence;
+    private int _retries;
 
     public event Action<ClipItem>? Captured;
     public event Action<int>? HotkeyPressed;
@@ -51,6 +52,7 @@ public sealed class ClipboardWatcher : IDisposable
     {
         if (msg == Native.WM_CLIPBOARDUPDATE)
         {
+            _retries = 0;
             _settle.Stop();
             _settle.Start();
         }
@@ -79,7 +81,14 @@ public sealed class ClipboardWatcher : IDisposable
             try { data = Clipboard.GetDataObject(); }
             catch (COMException) { System.Threading.Thread.Sleep(40); } // another app has the clipboard open
         }
-        if (data is null || IsPrivate(data)) return;
+        if (data is null)
+        {
+            // Still held by another app. Look again shortly instead of losing the copy.
+            if (_retries++ < 10) _settle.Start();
+            return;
+        }
+        try { if (IsPrivate(data)) return; }
+        catch { return; } // if it can't be checked, don't keep it
 
         var item = new ClipItem
         {
@@ -116,6 +125,7 @@ public sealed class ClipboardWatcher : IDisposable
                     item.Html = TryString(data, DataFormats.Html);
                 }
                 item.Hash = Hash("text", text);
+                item.Secret = Classifier.IsSecret(text);
             }
             else if (ReadImage(data) is { } image)
             {
@@ -131,8 +141,12 @@ public sealed class ClipboardWatcher : IDisposable
             return; // a misbehaving clipboard format shouldn't take the app down
         }
 
-        var stored = _store.Add(item);
-        Captured?.Invoke(stored);
+        try
+        {
+            var stored = _store.Add(item);
+            Captured?.Invoke(stored);
+        }
+        catch (Exception ex) { App.Log(ex); } // a full disk or locked database: this copy isn't kept, the rest carry on
     }
 
     /// <summary>Password managers and other apps mark sensitive copies with these formats.</summary>

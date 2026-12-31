@@ -6,7 +6,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Brisket;
 
-public sealed record ClipQuery(string Search = "", ClipKind? Kind = null, string? AppPath = null, DateTime? Since = null, string? Device = null, int Limit = 600);
+public sealed record ClipQuery(string Search = "", ClipKind? Kind = null, string? AppPath = null, DateTime? Since = null, string? Device = null, int Limit = 600, bool NoSecrets = false);
 
 /// <summary>
 /// Clipboard history in a local SQLite database. Text (and text found in images) is indexed with a
@@ -34,11 +34,20 @@ public sealed class ClipStore : IDisposable
         if (readOnly)
         {
             _db = Open(path, SqliteOpenMode.ReadOnly);
+            _secrets = HasColumn("secret");
             return;
         }
 
         Directory.CreateDirectory(ImageFolder);
         try { _db = Open(path, SqliteOpenMode.ReadWriteCreate); }
+        catch (SqliteException ex) when (!Vault.On && ex.SqliteErrorCode is 11 or 26)
+        {
+            // Damaged (a power cut or a failing disk). Keep it aside for rescue and start again, rather than never starting.
+            SqliteConnection.ClearAllPools();
+            foreach (var old in Directory.GetFiles(Folder, "brisket.db*").Where(f => !f.Contains(".damaged")))
+                File.Move(old, $"{old}.{DateTime.Now:yyyyMMdd-HHmmss}.damaged", overwrite: true);
+            _db = Open(path, SqliteOpenMode.ReadWriteCreate);
+        }
         catch (SqliteException ex) when (Vault.On && ex.SqliteErrorCode == 26)
         {
             // The key no longer fits (see Vault), so the old history can't be read by anyone. Start a new one.
@@ -46,7 +55,8 @@ public sealed class ClipStore : IDisposable
             foreach (var old in Directory.GetFiles(Folder, "brisket.db*").Concat(Directory.GetFiles(ImageFolder))) File.Delete(old);
             _db = Open(path, SqliteOpenMode.ReadWriteCreate);
         }
-        Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
+        // secure_delete: what you delete is overwritten in the file, not just unlisted.
+        Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON; PRAGMA busy_timeout=3000;");
         Exec("""
             CREATE TABLE IF NOT EXISTS items (
                 id INTEGER PRIMARY KEY,
@@ -72,6 +82,51 @@ public sealed class ClipStore : IDisposable
                 INSERT INTO items_fts(rowid, text, ocr, app_name) VALUES (new.id, new.text, new.ocr, new.app_name);
             END;
             """);
+        if (!HasColumn("secret")) Exec("ALTER TABLE items ADD COLUMN secret INTEGER NOT NULL DEFAULT 0");
+        _secrets = true;
+    }
+
+    private readonly bool _secrets;
+
+    private bool HasColumn(string name)
+    {
+        using var cmd = Cmd("SELECT COUNT(*) FROM pragma_table_info('items') WHERE name=$n");
+        cmd.Parameters.AddWithValue("$n", name);
+        return cmd.ExecuteScalar() is long and > 0;
+    }
+
+    /// <summary>Deletes copied keys and card numbers last used before the cutoff.</summary>
+    public int ForgetSecrets(DateTime cutoff)
+    {
+        using var cmd = Cmd("DELETE FROM items WHERE secret=1 AND used < $cut");
+        cmd.Parameters.AddWithValue("$cut", Ms(cutoff));
+        var n = cmd.ExecuteNonQuery();
+        if (n > 0)
+        {
+            Exec("PRAGMA wal_checkpoint(TRUNCATE)"); // or it would live on in the write-ahead log
+            Changed?.Invoke();
+        }
+        return n;
+    }
+
+    /// <summary>Pictures no item uses any more. Older versions left one behind each time the same picture was copied again.</summary>
+    public int DeleteOrphanedImages()
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var cmd = Cmd("SELECT image, thumb FROM items WHERE image IS NOT NULL"))
+        {
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                for (var i = 0; i < 2; i++) if (!r.IsDBNull(i)) used.Add(Path.GetFileName(r.GetString(i)));
+        }
+        var n = 0;
+        foreach (var f in Directory.EnumerateFiles(ImageFolder))
+        {
+            // Leave anything new alone: it may belong to a copy being saved right now.
+            if (used.Contains(Path.GetFileName(f)) || DateTime.UtcNow - File.GetLastWriteTimeUtc(f) < TimeSpan.FromMinutes(10)) continue;
+            try { File.Delete(f); n++; } catch { }
+        }
+        return n;
     }
 
     private static SqliteConnection Open(string path, SqliteOpenMode mode)
@@ -102,14 +157,15 @@ public sealed class ClipStore : IDisposable
             bump.Parameters.AddWithValue("$hash", item.Hash);
             if (bump.ExecuteScalar() is long existing)
             {
+                DeleteFiles(item); // the copy already kept has its own picture
                 Changed?.Invoke();
                 return Get(existing) ?? item;
             }
         }
 
         using var cmd = Cmd("""
-            INSERT INTO items (kind, text, rtf, html, files, image, thumb, img_w, img_h, app_name, app_path, device, created, used, ocr, hash)
-            VALUES ($kind, $text, $rtf, $html, $files, $image, $thumb, $w, $h, $an, $ap, $dev, $created, $used, $ocr, $hash)
+            INSERT INTO items (kind, text, rtf, html, files, image, thumb, img_w, img_h, app_name, app_path, device, created, used, ocr, hash, secret)
+            VALUES ($kind, $text, $rtf, $html, $files, $image, $thumb, $w, $h, $an, $ap, $dev, $created, $used, $ocr, $hash, $secret)
             RETURNING id
             """);
         cmd.Parameters.AddWithValue("$kind", (int)item.Kind);
@@ -128,6 +184,7 @@ public sealed class ClipStore : IDisposable
         cmd.Parameters.AddWithValue("$used", Ms(item.Used));
         cmd.Parameters.AddWithValue("$ocr", (object?)item.Ocr ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$hash", item.Hash);
+        cmd.Parameters.AddWithValue("$secret", item.Secret ? 1 : 0);
         item.Id = (long)cmd.ExecuteScalar()!;
         Changed?.Invoke();
         return item;
@@ -160,6 +217,7 @@ public sealed class ClipStore : IDisposable
         if (q.Kind is { } kind) { where.Add("kind=$kind"); cmd.Parameters.AddWithValue("$kind", (int)kind); }
         if (q.AppPath is { } app) { where.Add("app_path=$app"); cmd.Parameters.AddWithValue("$app", app); }
         if (q.Device is { } dev) { where.Add("device=$dev"); cmd.Parameters.AddWithValue("$dev", dev); }
+        if (q.NoSecrets && _secrets) where.Add("secret=0");
         if (q.Since is { } since) { where.Add("used>=$since"); cmd.Parameters.AddWithValue("$since", Ms(since)); }
 
         cmd.CommandText = "SELECT * FROM items" + (where.Count > 0 ? " WHERE " + string.Join(" AND ", where) : "") +
@@ -269,7 +327,7 @@ public sealed class ClipStore : IDisposable
                 try { File.Delete(p); } catch { }
     }
 
-    private static ClipItem Read(SqliteDataReader r)
+    private ClipItem Read(SqliteDataReader r)
     {
         string? S(string col) => r.IsDBNull(r.GetOrdinal(col)) ? null : r.GetString(r.GetOrdinal(col));
         int I(string col) => r.IsDBNull(r.GetOrdinal(col)) ? 0 : r.GetInt32(r.GetOrdinal(col));
@@ -292,6 +350,7 @@ public sealed class ClipStore : IDisposable
             Used = FromMs(r.GetInt64(r.GetOrdinal("used"))),
             Ocr = S("ocr"),
             Hash = S("hash") ?? "",
+            Secret = _secrets && I("secret") == 1,
         };
     }
 
