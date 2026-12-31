@@ -4,7 +4,7 @@ using Microsoft.Win32;
 
 namespace Brisket;
 
-/// <summary>Monochrome colours for light and dark mode, plus the dot-grid canvas brush.</summary>
+/// <summary>Monochrome colours for light and dark mode.</summary>
 public static class Palette
 {
     public static bool IsDark()
@@ -29,10 +29,7 @@ public static class Palette
         Set(resources, "Line",    dark ? "#2C2C2C" : "#E2E2E2");
         Set(resources, "Ink",     dark ? "#F2F2F2" : "#111111");
         Set(resources, "Ink2",    dark ? "#A6A6A6" : "#5E5E5E");
-        Set(resources, "Ink3",    dark ? "#6E6E6E" : "#8C8C8C");
-        resources["DotCanvas"] = DotGrid(dark ? "#0D0D0D" : "#FAFAFA", dark ? "#2E2E2E" : "#D3D3D3");
-        resources["CanvasFade"] = Fade(dark ? "#000000" : "#FAFAFA");
-        resources["ShelfFade"] = ShelfFade(dark ? "#000000" : "#FAFAFA");
+        Set(resources, "Ink3",    dark ? "#8E8E8E" : "#6E6E6E");
     }
 
     private static void Set(ResourceDictionary r, string key, string hex)
@@ -40,57 +37,5 @@ public static class Palette
         var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
         brush.Freeze();
         r[key] = brush;
-    }
-
-    /// <summary>A tiled brush: one dot per 18 px cell. Tiling is done by the compositor, so it's free to draw.</summary>
-    private static Brush DotGrid(string background, string dot)
-    {
-        const double cell = 18;
-        var bg = (Color)ColorConverter.ConvertFromString(background);
-        var fg = (Color)ColorConverter.ConvertFromString(dot);
-
-        var group = new DrawingGroup();
-        group.Children.Add(new GeometryDrawing(new SolidColorBrush(bg), null, new RectangleGeometry(new Rect(0, 0, cell, cell))));
-        group.Children.Add(new GeometryDrawing(new SolidColorBrush(fg), null, new EllipseGeometry(new Point(cell / 2, cell / 2), 1.1, 1.1)));
-
-        var brush = new DrawingBrush(group)
-        {
-            TileMode = TileMode.Tile,
-            Viewport = new Rect(0, 0, cell, cell),
-            ViewportUnits = BrushMappingMode.Absolute,
-            Viewbox = new Rect(0, 0, cell, cell),
-            ViewboxUnits = BrushMappingMode.Absolute,
-            Stretch = Stretch.None,
-        };
-        RenderOptions.SetCachingHint(brush, CachingHint.Cache);
-        brush.Freeze();
-        return brush;
-    }
-
-    /// <summary>A soft vignette laid over the dot grid so the dots fade out toward the edges.</summary>
-    private static Brush Fade(string edge)
-    {
-        var c = (Color)ColorConverter.ConvertFromString(edge);
-        var brush = new RadialGradientBrush
-        {
-            Center = new Point(0.5, 0.5), GradientOrigin = new Point(0.5, 0.5), RadiusX = 0.62, RadiusY = 0.62,
-        };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.42));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(150, c.R, c.G, c.B), 0.78));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(255, c.R, c.G, c.B), 1.0));
-        brush.Freeze();
-        return brush;
-    }
-
-    /// <summary>A diagonal fade for the shelf: clear dots at the top left, darkening toward the bottom right.</summary>
-    private static Brush ShelfFade(string edge)
-    {
-        var c = (Color)ColorConverter.ConvertFromString(edge);
-        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.25));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(130, c.R, c.G, c.B), 0.65));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(245, c.R, c.G, c.B), 1.0));
-        brush.Freeze();
-        return brush;
     }
 }

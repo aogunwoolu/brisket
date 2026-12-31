@@ -113,6 +113,7 @@ public partial class ShelfWindow : Window
     public void Close2()
     {
         _busy = false;
+        FilterPopup.IsOpen = false;
         Hide();
         _app.ScheduleTrim();
     }
@@ -154,8 +155,32 @@ public partial class ShelfWindow : Window
         KindChips.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true)?.Tag is string { Length: > 0 } tag
             ? Enum.Parse<ClipKind>(tag) : null;
 
+    /// <summary>The filter button says what's on ("Phone, last 7 days"), so cards never go missing without a reason.</summary>
+    private void ShowFilter()
+    {
+        var on = new[] { AppFilter, DeviceFilter, DateFilter }
+            .Where(f => f.SelectedIndex > 0)
+            .Select(f => (string)((ComboBoxItem)f.SelectedItem).Content).ToList();
+        if (on.Count > 1 && DateFilter.SelectedIndex > 0) on[^1] = char.ToLowerInvariant(on[^1][0]) + on[^1][1..];
+        var text = string.Join(", ", on);
+        FilterText.Text = on.Count > 0 ? text : "Filter";
+        FilterText.FontWeight = on.Count > 0 ? FontWeights.SemiBold : FontWeights.Normal;
+        FilterClear.Visibility = on.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        FilterBox.SetResourceReference(Border.BorderBrushProperty, on.Count > 0 ? "Ink" : "Line");
+        System.Windows.Automation.AutomationProperties.SetName(FilterButton, on.Count > 0 ? $"Filter: {text}" : "Filter");
+    }
+
+    private void FilterButton_Click(object sender, RoutedEventArgs e) => FilterPopup.IsOpen = !FilterPopup.IsOpen;
+
+    private void FilterClear_Click(object sender, RoutedEventArgs e)
+    {
+        FilterPopup.IsOpen = false;
+        AppFilter.SelectedIndex = DateFilter.SelectedIndex = DeviceFilter.SelectedIndex = 0;
+    }
+
     private void Reload()
     {
+        ShowFilter();
         var search = Search.Text;
         SearchHint.Visibility = search.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var app = (AppFilter.SelectedItem as ComboBoxItem)?.Tag as string;
@@ -185,6 +210,7 @@ public partial class ShelfWindow : Window
 
         Empty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = search.Length > 0 ? $"Nothing matches \"{search}\"."
+                   : KindFilter is not null || app is not null || device is not null || since is not null ? "Nothing here matches the filter."
                    : CurrentTab?.Board is not null ? "This pinboard is empty. Right-click a card and choose Add to pinboard."
                    : _app.Settings.Recording ? "Nothing copied yet. Copy something and it will show up here."
                    : "Recording is paused. Turn it back on from the tray menu.";
@@ -211,7 +237,8 @@ public partial class ShelfWindow : Window
         switch (key)
         {
             case Key.Escape:
-                if (Search.Text.Length > 0) Search.Text = ""; else Close2();
+                if (FilterPopup.IsOpen) FilterPopup.IsOpen = false;
+                else if (Search.Text.Length > 0) Search.Text = ""; else Close2();
                 e.Handled = true;
                 break;
             case Key.Left or Key.Right:
@@ -309,7 +336,7 @@ public partial class ShelfWindow : Window
     {
         // Leave drop-downs alone; everything else scrolls the cards. An open list lives in its own popup,
         // outside the ComboBox's visual tree, so check for an open drop-down as well as the source.
-        var dropDownOpen = AppFilter.IsDropDownOpen || DateFilter.IsDropDownOpen || DeviceFilter.IsDropDownOpen;
+        var dropDownOpen = FilterPopup.IsOpen || AppFilter.IsDropDownOpen || DateFilter.IsDropDownOpen || DeviceFilter.IsDropDownOpen;
         if (!dropDownOpen && !(e.OriginalSource is DependencyObject d && IsInside<ComboBox>(d)))
         {
             ScrollCards(-e.Delta);

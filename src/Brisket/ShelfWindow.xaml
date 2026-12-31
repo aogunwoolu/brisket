@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:Brisket"
         Title="Brisket"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
-        Height="352" Background="{DynamicResource DotCanvas}">
+        Height="352" Background="{DynamicResource Paper}">
 
     <Window.Resources>
         <FontFamily x:Key="Mono">Cascadia Mono, Consolas, Courier New</FontFamily>
@@ -122,26 +122,27 @@
             </Setter>
         </Style>
 
-        <!-- Filter chips -->
-        <Style x:Key="Chip" TargetType="RadioButton">
+        <!-- Kinds: plain words, the chosen one in ink. The bold copy underneath keeps the width from jumping. -->
+        <Style x:Key="Kind" TargetType="RadioButton">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Pill" Padding="10,4" Margin="0,0,4,0" CornerRadius="12" Background="Transparent"
-                                BorderBrush="{DynamicResource Line}" BorderThickness="1">
-                            <ContentPresenter x:Name="Label" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource Ink2}" />
+                        <Border x:Name="Bg" Padding="8,5" CornerRadius="6" Background="Transparent">
+                            <Grid>
+                                <TextBlock Text="{TemplateBinding Content}" FontSize="13" FontWeight="SemiBold" Visibility="Hidden" />
+                                <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontSize="13" HorizontalAlignment="Center" Foreground="{DynamicResource Ink2}" />
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Ink3}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Line}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Ink}" />
-                                <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Ink}" />
-                                <Setter TargetName="Label" Property="TextElement.Foreground" Value="{DynamicResource Surface}" />
+                                <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -149,6 +150,11 @@
             </Setter>
         </Style>
 
+        <Style x:Key="FilterLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Ink2}" />
+            <Setter Property="Margin" Value="0,0,0,5" />
+        </Style>
         <Style x:Key="Quiet" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -171,7 +177,7 @@
 
         <Style x:Key="Solid" TargetType="Button">
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -199,7 +205,6 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Rectangle Grid.RowSpan="3" Fill="{DynamicResource ShelfFade}" IsHitTestVisible="False" />
         <Rectangle Height="1" VerticalAlignment="Top" Fill="{DynamicResource Line}" Grid.RowSpan="3" />
 
         <!-- Header: pinboards on the left, filters and search on the right -->
@@ -228,27 +233,28 @@
 
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <StackPanel x:Name="KindChips" Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center">
-                    <RadioButton Style="{StaticResource Chip}" Content="All" Tag="" IsChecked="True" Checked="Kind_Checked" />
-                    <RadioButton Style="{StaticResource Chip}" Content="Text" Tag="Text" Checked="Kind_Checked" />
-                    <RadioButton Style="{StaticResource Chip}" Content="Links" Tag="Link" Checked="Kind_Checked" />
-                    <RadioButton Style="{StaticResource Chip}" Content="Images" Tag="Image" Checked="Kind_Checked" />
-                    <RadioButton Style="{StaticResource Chip}" Content="Files" Tag="File" Checked="Kind_Checked" />
-                    <RadioButton Style="{StaticResource Chip}" Content="Code" Tag="Code" Checked="Kind_Checked" />
-                    <RadioButton Style="{StaticResource Chip}" Content="Colours" Tag="Color" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Kind}" Content="All" Tag="" IsChecked="True" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Kind}" Content="Text" Tag="Text" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Kind}" Content="Links" Tag="Link" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Kind}" Content="Images" Tag="Image" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Kind}" Content="Files" Tag="File" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Kind}" Content="Code" Tag="Code" Checked="Kind_Checked" />
+                    <RadioButton Style="{StaticResource Kind}" Content="Colours" Tag="Color" Checked="Kind_Checked" />
                 </StackPanel>
-                <ComboBox x:Name="AppFilter" Width="150" Margin="0,0,8,0" Focusable="False" SelectionChanged="Filter_Changed" AutomationProperties.Name="App" />
-                <ComboBox x:Name="DateFilter" Width="120" Margin="0,0,8,0" Focusable="False" SelectionChanged="Filter_Changed" AutomationProperties.Name="Date">
-                    <ComboBoxItem Content="Any time" Tag="0" IsSelected="True" />
-                    <ComboBoxItem Content="Today" Tag="1" />
-                    <ComboBoxItem Content="Last 7 days" Tag="7" />
-                    <ComboBoxItem Content="Last 30 days" Tag="30" />
-                </ComboBox>
-                <ComboBox x:Name="DeviceFilter" Width="116" Margin="0,0,8,0" Focusable="False" SelectionChanged="Filter_Changed" AutomationProperties.Name="Device">
-                    <ComboBoxItem Content="All devices" Tag="" IsSelected="True" />
-                    <ComboBoxItem Content="This PC" Tag="This PC" />
-                    <ComboBoxItem Content="Phone" Tag="Phone" />
-                </ComboBox>
-                <Grid Width="240">
+                <!-- App, date and device live behind one button that always names what's on. -->
+                <Border x:Name="FilterBox" Margin="0,0,10,0" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Surface}">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="FilterButton" Style="{StaticResource Quiet}" Click="FilterButton_Click" ToolTip="Filter by app, date or device" AutomationProperties.Name="Filter">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE71C;" FontFamily="{StaticResource Glyphs}" FontSize="12" Margin="2,2,8,0" Foreground="{DynamicResource Ink}" />
+                                <TextBlock x:Name="FilterText" Text="Filter" FontSize="13" MaxWidth="280" TextTrimming="CharacterEllipsis" Margin="0,0,2,0" Foreground="{DynamicResource Ink}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="FilterClear" Style="{StaticResource Quiet}" Click="FilterClear_Click" ToolTip="Clear the filter" AutomationProperties.Name="Clear the filter" Visibility="Collapsed">
+                            <TextBlock Text="&#xE711;" FontFamily="{StaticResource Glyphs}" FontSize="10" Margin="0,3,0,0" Foreground="{DynamicResource Ink}" />
+                        </Button>
+                    </StackPanel>
+                </Border>                <Grid Width="240">
                     <TextBox x:Name="Search" FontSize="13" Padding="8,5" TextChanged="Search_TextChanged" AutomationProperties.Name="Search" />
                     <TextBlock x:Name="SearchHint" Text="Type to search" Margin="11,0,0,0" VerticalAlignment="Center" FontSize="13"
                                Foreground="{DynamicResource Ink3}" IsHitTestVisible="False" />
@@ -282,6 +288,29 @@
             <TextBlock HorizontalAlignment="Right" FontSize="12" Foreground="{DynamicResource Ink3}"
                        Text="Enter pastes   Shift+Enter pastes plain text   Ctrl+1 to 9 quick paste   F2 edits   Esc closes" />
         </DockPanel>
+
+        <!-- Filter -->
+        <Popup x:Name="FilterPopup" PlacementTarget="{Binding ElementName=FilterBox}" Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="False">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="14" Width="270">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FilterLabel}" Text="App" />
+                    <ComboBox x:Name="AppFilter" Focusable="False" SelectionChanged="Filter_Changed" AutomationProperties.Name="App" />
+                    <TextBlock Style="{StaticResource FilterLabel}" Margin="0,12,0,5" Text="Copied" />
+                    <ComboBox x:Name="DateFilter" Focusable="False" SelectionChanged="Filter_Changed" AutomationProperties.Name="Date">
+                        <ComboBoxItem Content="Any time" Tag="0" IsSelected="True" />
+                        <ComboBoxItem Content="Today" Tag="1" />
+                        <ComboBoxItem Content="Last 7 days" Tag="7" />
+                        <ComboBoxItem Content="Last 30 days" Tag="30" />
+                    </ComboBox>
+                    <TextBlock Style="{StaticResource FilterLabel}" Margin="0,12,0,5" Text="Device" />
+                    <ComboBox x:Name="DeviceFilter" Focusable="False" SelectionChanged="Filter_Changed" AutomationProperties.Name="Device">
+                        <ComboBoxItem Content="All devices" Tag="" IsSelected="True" />
+                        <ComboBoxItem Content="This PC" Tag="This PC" />
+                        <ComboBoxItem Content="Phone" Tag="Phone" />
+                    </ComboBox>
+                </StackPanel>
+            </Border>
+        </Popup>
 
         <!-- New pinboard -->
         <Popup x:Name="NewBoardPopup" PlacementTarget="{Binding ElementName=NewBoardButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="False">

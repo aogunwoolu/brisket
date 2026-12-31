@@ -8,14 +8,15 @@
 
     <Window.Resources>
         <Style x:Key="MenuRow" TargetType="Button">
+            <Setter Property="Margin" Value="6,1" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Foreground" Value="{DynamicResource Ink}" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="Transparent" CornerRadius="4" Padding="10,8" Margin="6,1">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="4" Padding="10,8">
                             <ContentPresenter HorizontalAlignment="Stretch" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -33,8 +34,7 @@
     </Window.Resources>
 
     <StackPanel>
-        <Grid Height="64" Background="{DynamicResource DotCanvas}">
-            <Rectangle Fill="{DynamicResource CanvasFade}" IsHitTestVisible="False" />
+        <Grid Height="64">
             <StackPanel Margin="16,0" VerticalAlignment="Center">
                 <TextBlock Text="Brisket" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
                 <TextBlock x:Name="Summary" Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource Ink2}" />

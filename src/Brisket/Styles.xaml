@@ -10,7 +10,28 @@
     <SolidColorBrush x:Key="Line" Color="#E2E2E2" />
     <SolidColorBrush x:Key="Ink" Color="#111111" />
     <SolidColorBrush x:Key="Ink2" Color="#5E5E5E" />
-    <SolidColorBrush x:Key="Ink3" Color="#8C8C8C" />
+    <SolidColorBrush x:Key="Ink3" Color="#6E6E6E" />
+
+    <!-- Keyboard focus: a 2px ink ring 3px outside the control. WPF only shows it when focus came from the keyboard. -->
+    <Style x:Key="FocusRing" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Margin="-3" CornerRadius="9" BorderThickness="2" BorderBrush="{DynamicResource Ink}" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- The same ring drawn inside, for menu rows that touch each other. -->
+    <Style x:Key="FocusRingInside" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border CornerRadius="4" BorderThickness="2" BorderBrush="{DynamicResource Ink}" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <!-- One surface per group, like Windows Settings. Hairline border, no shadow, no nesting. -->
     <Style x:Key="Group" TargetType="Border">
