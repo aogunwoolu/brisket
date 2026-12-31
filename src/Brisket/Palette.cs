@@ -24,9 +24,17 @@ public static class Palette
         var dark = IsDark();
         // Keep the built-in Windows 11 controls (drop-downs, menus) on the same light/dark mode as the palette.
         Application.Current.ThemeMode = dark ? ThemeMode.Dark : ThemeMode.Light;
+        if (SystemParameters.HighContrast)
+        {
+            // The person picked these colours to be able to see. Text and borders are never the "disabled" grey.
+            foreach (var key in new[] { "Paper", "Surface", "Hover" }) resources[key] = SystemColors.WindowBrush;
+            foreach (var key in new[] { "Ink", "Ink2", "Ink3", "Line" }) resources[key] = SystemColors.WindowTextBrush;
+            return;
+        }
         Set(resources, "Paper",   dark ? "#121212" : "#F4F4F4");
         Set(resources, "Surface", dark ? "#1A1A1A" : "#FFFFFF");
         Set(resources, "Line",    dark ? "#2C2C2C" : "#E2E2E2");
+        resources["Hover"] = resources["Line"];
         Set(resources, "Ink",     dark ? "#F2F2F2" : "#111111");
         Set(resources, "Ink2",    dark ? "#A6A6A6" : "#5E5E5E");
         Set(resources, "Ink3",    dark ? "#8E8E8E" : "#6E6E6E");

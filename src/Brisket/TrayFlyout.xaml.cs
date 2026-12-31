@@ -40,8 +40,8 @@ public partial class TrayFlyout : Window
         base.OnContentRendered(e);
         var dpi = VisualTreeHelper.GetDpi(this);
         var work = SystemParameters.WorkArea;
-        Left = Math.Clamp(_anchor.X / dpi.DpiScaleX - ActualWidth / 2, work.Left + 12, work.Right - ActualWidth - 12);
-        Top = Math.Clamp(_anchor.Y / dpi.DpiScaleY - ActualHeight - 12, work.Top + 12, work.Bottom - ActualHeight - 12);
+        Left = Math.Max(work.Left + 12, Math.Min(_anchor.X / dpi.DpiScaleX - ActualWidth / 2, work.Right - ActualWidth - 12));
+        Top = Math.Max(work.Top + 12, Math.Min(_anchor.Y / dpi.DpiScaleY - ActualHeight - 12, work.Bottom - ActualHeight - 12));
         Activate();
     }
 

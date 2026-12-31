@@ -54,6 +54,12 @@ public partial class ShelfWindow : Window
     public ShelfWindow()
     {
         InitializeComponent();
+        SizeChanged += (_, _) =>
+        {
+            var narrow = ActualWidth < 1150; // a small or heavily scaled screen
+            SearchArea.Width = narrow ? 170 : 240;
+            FilterText.MaxWidth = narrow ? 120 : 280;
+        };
         _searchDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(70) };
         _searchDelay.Tick += (_, _) => { _searchDelay.Stop(); Reload(); };
 
@@ -220,7 +226,11 @@ public partial class ShelfWindow : Window
                       + (_app.Settings.Recording ? "" : "   Recording paused");
     }
 
-    private void Boards_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (IsLoaded) Reload(); }
+    private void Boards_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (Boards.SelectedItem is { } board) Boards.ScrollIntoView(board);
+        if (IsLoaded) Reload();
+    }
     private void Kind_Checked(object sender, RoutedEventArgs e) { if (IsLoaded) Reload(); }
     private void Filter_Changed(object sender, SelectionChangedEventArgs e) { if (IsLoaded && IsVisible) Reload(); }
     private void Search_TextChanged(object sender, TextChangedEventArgs e) { _searchDelay.Stop(); _searchDelay.Start(); }

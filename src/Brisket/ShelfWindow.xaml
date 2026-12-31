@@ -110,7 +110,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Line}" />
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Hover}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Content" Property="TextElement.Foreground" Value="{DynamicResource Ink}" />
@@ -138,7 +138,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Line}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Hover}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}" />
@@ -167,7 +167,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Line}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Hover}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -208,11 +208,16 @@
         <Rectangle Height="1" VerticalAlignment="Top" Fill="{DynamicResource Line}" Grid.RowSpan="3" />
 
         <!-- Header: pinboards on the left, filters and search on the right -->
-        <DockPanel Margin="20,12,20,8" LastChildFill="False">
-            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+        <Grid Margin="20,12,20,8">
+            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <!-- When there are more pinboards than room, the tabs scroll and the + stays in reach. -->
+            <DockPanel HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0">
+                <Button x:Name="NewBoardButton" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Click="NewBoard_Click" ToolTip="New pinboard" Margin="2,0,0,0" AutomationProperties.Name="New pinboard">
+                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource Glyphs}" FontSize="12" Foreground="{DynamicResource Ink2}" />
+                </Button>
                 <ListBox x:Name="Boards" Background="Transparent" BorderThickness="0" Focusable="False"
                          ItemContainerStyle="{StaticResource TabItem}" SelectionChanged="Boards_SelectionChanged"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                         ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
@@ -226,12 +231,9 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <Button x:Name="NewBoardButton" Style="{StaticResource Quiet}" Click="NewBoard_Click" ToolTip="New pinboard" Margin="2,0,0,0">
-                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource Glyphs}" FontSize="12" Foreground="{DynamicResource Ink2}" />
-                </Button>
-            </StackPanel>
+            </DockPanel>
 
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <StackPanel x:Name="KindChips" Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center">
                     <RadioButton Style="{StaticResource Kind}" Content="All" Tag="" IsChecked="True" Checked="Kind_Checked" />
                     <RadioButton Style="{StaticResource Kind}" Content="Text" Tag="Text" Checked="Kind_Checked" />
@@ -254,13 +256,13 @@
                             <TextBlock Text="&#xE711;" FontFamily="{StaticResource Glyphs}" FontSize="10" Margin="0,3,0,0" Foreground="{DynamicResource Ink}" />
                         </Button>
                     </StackPanel>
-                </Border>                <Grid Width="240">
+                </Border>                <Grid x:Name="SearchArea" Width="240">
                     <TextBox x:Name="Search" FontSize="13" Padding="8,5" TextChanged="Search_TextChanged" AutomationProperties.Name="Search" />
                     <TextBlock x:Name="SearchHint" Text="Type to search" Margin="11,0,0,0" VerticalAlignment="Center" FontSize="13"
                                Foreground="{DynamicResource Ink3}" IsHitTestVisible="False" />
                 </Grid>
             </StackPanel>
-        </DockPanel>
+        </Grid>
 
         <!-- Cards -->
         <ListBox x:Name="Cards" Grid.Row="1" Margin="20,4,20,0" Background="Transparent" BorderThickness="0" FocusVisualStyle="{x:Null}"

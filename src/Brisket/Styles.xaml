@@ -8,6 +8,7 @@
     <SolidColorBrush x:Key="Paper" Color="#F4F4F4" />
     <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Line" Color="#E2E2E2" />
+    <SolidColorBrush x:Key="Hover" Color="#E2E2E2" />
     <SolidColorBrush x:Key="Ink" Color="#111111" />
     <SolidColorBrush x:Key="Ink2" Color="#5E5E5E" />
     <SolidColorBrush x:Key="Ink3" Color="#6E6E6E" />

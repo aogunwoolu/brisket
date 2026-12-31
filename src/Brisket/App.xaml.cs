@@ -38,6 +38,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        FitToScreen.Start();
         // One bad copy or a locked file shouldn't close Brisket: note it and carry on.
         DispatcherUnhandledException += (_, args) => { Log(args.Exception); args.Handled = true; };
         System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, args) => { Log(args.Exception); args.SetObserved(); };
