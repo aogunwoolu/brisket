@@ -36,6 +36,8 @@ Save things you use often (replies, links, brand colours, snippets) to colour-co
 
 Pinboards are saved to `OneDrive\Brisket` when OneDrive is set up, so they reach your other PCs and are backed up. If two PCs change them at the same time, Brisket merges the two versions; deleted items stay deleted.
 
+With Kimchi, the selected-text bar, you can also save text you've selected in any app straight to a pinboard, without copying it.
+
 ## Editing text
 
 The editor has tools for case (UPPER, lower, Title, Sentence, camelCase, snake_case, kebab-case), lines (trim, join, sort, remove duplicates, reverse), conversions (JSON format and minify, URL and Base64 encoding, HTML and string escaping) and find and replace with regex. Tools work on the selection, or the whole text when nothing is selected, and everything can be undone. **Save**, **Save as new**, or **Save and paste** straight back into the app you were in.
@@ -73,6 +75,7 @@ Tools: `search_clipboard`, `recent_clipboard`, `get_clip`, `list_pinboards`, `ge
 
 - Everything stays on your PC. Pinboards also go to your own OneDrive if it's set up. Brisket makes no other network requests.
 - Copies that password managers mark as private are never recorded. Copies from 1Password, Bitwarden, KeePass and other password managers are ignored, and you can add your own apps to that list.
+- Kimchi can add text to a pinboard and see your pinboards' names. That happens on this PC, only for apps you run yourself, and can't be reached over a network. Keys and card numbers are only saved after asking you, and are masked.
 - Recording can be paused at any time from the tray menu.
 
 ## Shortcuts and settings

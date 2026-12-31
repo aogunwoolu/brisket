@@ -1,7 +1,12 @@
 using System;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text.Json;
+using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -144,5 +149,115 @@ public class PinboardTests
         File.WriteAllText(Path.Combine(folder, "pinboards.json"), "{ \"Boards\": [ {");
         new PinboardStore(sync: false, watch: false).Create("New", "#8A8A8A");
         Assert.Equal("{ \"Boards\": [ {", File.ReadAllText(Assert.Single(Directory.GetFiles(folder, "unread-*.json"))));
+    }
+}
+
+public class KimchiLinkTests
+{
+    private static PinboardStore Fresh(out Pinboard board)
+    {
+        Sandbox.Clean();
+        var s = new PinboardStore(sync: false, watch: false);
+        board = s.Create("Replies", "#8A8A8A");
+        return s;
+    }
+
+    private static string Add(string board, string text, bool secret = false) => JsonSerializer.Serialize(new { @do = "add", board, text, secret });
+
+    [Fact]
+    public void Lists_pinboards_by_name_only()
+    {
+        var s = Fresh(out var b);
+        s.Add(b, new ClipItem { Text = "private words", Hash = "1" });
+        Assert.Equal($$"""{"boards":[{"id":"{{b.Id}}","name":"Replies"}],"synced":false}""", KimchiLink.Answer("""{"do":"boards"}""", s));
+    }
+
+    [Fact]
+    public void Saves_text_once_and_it_is_there_after_a_restart()
+    {
+        var s = Fresh(out var b);
+        Assert.Equal("""{"saved":"Replies"}""", KimchiLink.Answer(Add(b.Id, "Thanks, \"see you\" at 3 \U0001F44D\r\nSam"), s));
+        Assert.Equal("""{"already":"Replies"}""", KimchiLink.Answer(Add(b.Id, "Thanks, \"see you\" at 3 \U0001F44D\r\nSam"), s));
+        var item = Assert.Single(Assert.Single(new PinboardStore(sync: false, watch: false).Boards).Items);
+        Assert.Equal(("Thanks, \"see you\" at 3 \U0001F44D\r\nSam", ClipKind.Text, "Kimchi", false), (item.Text, item.Kind, item.AppName, item.Secret));
+        Assert.Null(item.AppPath);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("{\"do\":\"add\"")]
+    [InlineData("{\"do\":\"delete\",\"board\":\"x\"}")]
+    [InlineData("{\"do\":\"add\",\"text\":5}")]
+    [InlineData("{\"do\":\"add\",\"board\":\"x\",\"text\":\"\\ud800\"}")]
+    public void Turns_down_nonsense(string request)
+    {
+        var s = Fresh(out _);
+        Assert.StartsWith("""{"error":""", KimchiLink.Answer(request, s));
+        Assert.Empty(s.Boards[0].Items);
+    }
+
+    [Fact]
+    public void Turns_down_what_it_should_not_keep()
+    {
+        var s = Fresh(out var b);
+        Assert.Equal("""{"error":"size"}""", KimchiLink.Answer(Add(b.Id, new string('a', KimchiLink.MaxText + 1)), s));
+        Assert.Equal("""{"error":"empty"}""", KimchiLink.Answer(Add(b.Id, " \r\n "), s));
+        Assert.Equal("""{"error":"gone"}""", KimchiLink.Answer(Add("nope", "hello"), s));
+        Assert.Equal("""{"synced":false,"secret":true}""", KimchiLink.Answer(Add(b.Id, "4242 4242 4242 4242"), s));
+        Assert.Empty(b.Items);
+        Assert.Equal("""{"saved":"Replies"}""", KimchiLink.Answer(Add(b.Id, "4242 4242 4242 4242", secret: true), s));
+        Assert.True(Assert.Single(b.Items).Secret); // so it's masked, and AI assistants don't see it
+    }
+
+    [Fact]
+    public void A_program_to_run_is_only_text()
+    {
+        var s = Fresh(out var b);
+        KimchiLink.Answer(Add(b.Id, @"C:\Windows\System32\calc.exe"), s);
+        KimchiLink.Answer(Add(b.Id, "file:///C:/Windows/System32/calc.exe"), s);
+        Assert.All(b.Items, i => { Assert.Equal(ClipKind.Text, i.Kind); Assert.Empty(i.Files); });
+    }
+
+    // Over the pipe itself
+
+    private static async Task<string> Ask(string name, string line, int wait = 5000)
+    {
+        using var pipe = new NamedPipeClientStream(".", KimchiLink.PipeName(name), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await pipe.ConnectAsync(wait);
+        try { await pipe.WriteAsync(System.Text.Encoding.UTF8.GetBytes(line + "\n")); } catch (IOException) { } // turned down part-way
+        using var r = new StreamReader(pipe);
+        return await r.ReadLineAsync() ?? "";
+    }
+
+    [Fact]
+    public async Task Answers_over_the_pipe_whatever_the_last_caller_did()
+    {
+        var name = "Brisket.Kimchi.UnitTest" + Guid.NewGuid().ToString("N");
+        using var link = new KimchiLink(name, r => "got " + r.Length);
+        Assert.Equal("got 5", await Ask(name, "hello"));
+        Assert.Equal("got 300000", await Ask(name, new string('a', 300_000)));
+        // Connects and leaves, connects and says nothing, says far too much.
+        using (var rude = new NamedPipeClientStream(".", KimchiLink.PipeName(name), PipeDirection.InOut, PipeOptions.CurrentUserOnly)) rude.Connect(5000);
+        using var silent = new NamedPipeClientStream(".", KimchiLink.PipeName(name), PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+        silent.Connect(5000);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("got 2", await Ask(name, "hi", 10_000));
+        Assert.InRange(clock.ElapsedMilliseconds, 0, 6000);
+        try { Assert.DoesNotContain("got", await Ask(name, new string('a', 3_000_000))); } catch (IOException) { }
+        Assert.Equal("got 2", await Ask(name, "ok"));
+    }
+
+    [Fact]
+    public async Task Only_this_account_on_this_pc_may_connect()
+    {
+        var name = "Brisket.Kimchi.UnitTest" + Guid.NewGuid().ToString("N");
+        using var link = new KimchiLink(name, r => r);
+        using var pipe = new NamedPipeClientStream(".", KimchiLink.PipeName(name), PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+        await pipe.ConnectAsync(5000);
+        var rules = pipe.GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<PipeAccessRule>().Select(r => (r.AccessControlType, r.IdentityReference.Value)).ToList();
+        Assert.Equal([(AccessControlType.Deny, "S-1-5-2"), (AccessControlType.Allow, WindowsIdentity.GetCurrent().User!.Value)], rules);
     }
 }

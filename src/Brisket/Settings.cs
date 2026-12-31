@@ -54,6 +54,13 @@ public sealed class Settings
         StorePackage.DataFolder(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Brisket"));
     private static string FilePath => Path.Combine(Folder, "settings.json");
 
+    /// <summary>".Test" in a Debug build with its own data folder, so its names and startup entry never meet the real Brisket's.</summary>
+    public static string TestSuffix =>
+#if DEBUG
+        Environment.GetEnvironmentVariable("BRISKET_DATA") is { Length: > 0 } ? ".Test" :
+#endif
+        "";
+
     public static Settings Load()
     {
         try
@@ -160,6 +167,7 @@ public static class StartupEntry
 
     public static void Set(bool enabled)
     {
+        if (Settings.TestSuffix != "") return; // a test copy must not take over the real one's place at sign-in
 #if STORE
         StorePackage.SetStartupTask(enabled);
 #else

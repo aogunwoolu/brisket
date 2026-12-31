@@ -10,10 +10,12 @@ namespace Brisket;
 
 public partial class App : Application
 {
-    private const string InstanceMutexName = @"Local\Brisket.SingleInstance";
-    private const string ShowEventName = @"Local\Brisket.Show";
-    private const string SettingsEventName = @"Local\Brisket.Settings";
-    private const string QuitEventName = @"Local\Brisket.Quit";
+    // A test copy (BRISKET_DATA) uses its own names, so it can run beside the real one.
+    private static readonly string Names = @"Local\Brisket" + Settings.TestSuffix;
+    private static readonly string InstanceMutexName = Names + ".SingleInstance";
+    private static readonly string ShowEventName = Names + ".Show";
+    private static readonly string SettingsEventName = Names + ".Settings";
+    private static readonly string QuitEventName = Names + ".Quit";
     public const int HotkeyId = 1;
     public const int StackHotkeyId = 2;
 
@@ -25,6 +27,7 @@ public partial class App : Application
     private TrayFlyout? _flyout;
     private DateTime _flyoutClosedAt;
     private DispatcherTimer? _trimTimer;
+    private KimchiLink? _kimchi;
 
     public Settings Settings { get; private set; } = new();
     public ClipStore Store { get; private set; } = null!;
@@ -98,6 +101,7 @@ public partial class App : Application
 
         // The shelf window is built once, up front, so the shortcut opens it instantly.
         _shelf = new ShelfWindow();
+        _kimchi = new KimchiLink(KimchiLink.Name + Settings.TestSuffix, request => Dispatcher.Invoke(() => KimchiLink.Answer(request, Pinboards)));
 
         // Read text from any images that haven't been through OCR yet (e.g. copied before this version).
         _ = BackfillOcr();
@@ -299,6 +303,7 @@ public partial class App : Application
             SuspendShortcuts();
             Watcher.Dispose();
         }
+        _kimchi?.Dispose();
         Store?.Dispose();
         if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }
         _instanceMutex?.Dispose();

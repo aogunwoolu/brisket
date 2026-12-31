@@ -236,7 +236,7 @@ public sealed class ClipboardWatcher : IDisposable
         catch { return null; }
     }
 
-    private static string Hash(string kind, string content) =>
+    internal static string Hash(string kind, string content) =>
         kind + ":" + Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(content)));
 
     public void Dispose()
